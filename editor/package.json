@@ -1,0 +1,49 @@
+{
+  "name": "nodegraph-editor",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "packageManager": "pnpm@11.8.0+sha512.c1f5e7c4cb241c8f174b743851d82f42b802324afc8b0f116b96adb15aa06664948dde36960a3ba1079ba5b4b29dd0140135b94b5b5f5263592249d68e555f26",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "prepare": "svelte-kit sync",
+    "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
+    "test": "vitest run",
+    "tauri": "tauri",
+    "tauri:dev": "tauri dev",
+    "tauri:build": "tauri build",
+    "lint": "biome check . && node scripts/check-html-elements.js",
+    "lint:fix": "biome check --write .",
+    "lint:html": "node scripts/check-html-elements.js"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.5.2",
+    "@sveltejs/adapter-static": "^3.0.10",
+    "@sveltejs/kit": "^2.68.0",
+    "@sveltejs/vite-plugin-svelte": "^7.1.2",
+    "@tailwindcss/vite": "^4.3.1",
+    "@tauri-apps/cli": "^2.11.3",
+    "@types/d3-drag": "3.0.7",
+    "@types/d3-selection": "3.0.14",
+    "@types/d3-zoom": "3.0.9",
+    "@types/node": "^24.12.3",
+    "jsdom": "^30.0.1",
+    "svelte": "^5.55.5",
+    "svelte-check": "^4.4.8",
+    "tailwindcss": "^4.3.1",
+    "typescript": "~6.0.2",
+    "vite": "^8.0.12",
+    "vitest": "^4.1.9"
+  },
+  "dependencies": {
+    "@internationalized/date": "^3.12.3",
+    "bits-ui": "2.18.1",
+    "d3-drag": "3.0.1",
+    "d3-selection": "3.0.1",
+    "d3-zoom": "3.0.1",
+    "ky": "^2.0.2",
+    "zod": "4.6.7"
+  }
+}
