@@ -38,4 +38,6 @@ itertools = "0.16.0"
 thiserror = "2.0.27"
 
 # sane macros
-derive_more = "2.1.1"
+# derive_more docs: https://docs.rs/derive_more/2.1.1 "by default no derives are supported. You have
+# to enable each type of derive as a feature in `Cargo.toml`"
+derive_more = { version = "2.1.1", features = ["full"] }

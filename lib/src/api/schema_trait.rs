@@ -1,8 +1,8 @@
-use std::byte_str::ByteString;
 use std::collections::HashMap;
-use std::error::Error;
-use std::fmt;
+
 use derive_more::Deref;
+
+use crate::{InputId, InputValue};
 
 pub struct Variable {
     pub id: InputId,
@@ -18,13 +18,6 @@ pub struct AlgorithmName(String);
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Deref)]
 pub struct AlgorithmVersion (String);
-
-/// What one run needs besides the saved definition: which version to run, and the inputs and
-/// lambdas it reads. A definition never stores these.
-pub struct AlgorithmParamsVO {
-    pub variables: HashMap<InputId, InputValue>,
-    pub host_dynamic_inputs: HashMap<InputId, Box<fn(inputs: HashMap<InputId, InputValue>) -> InputValue>>
-}
 
 /// A definition as submitted or stored: configuration only, it can't run without
 /// [`AlgorithmParamsVO`].
@@ -88,13 +81,13 @@ pub enum NodeKind {
     },
 
     HostDynamicBlock {
-        // only inputs listed as expected gets passed to calculate
+        /// only inputs listed as expected gets passed to calculate
         expected_inputs: Vec<InputId>,
-        // contains both static and dynamic inputs,
-        // all dynamic inputs get pre calculated, a loop is detected
-        #[serde(skip)]
+        /// contains both static and dynamic inputs,
+        /// all dynamic inputs get pre calculated, a loop is detected
+        /// #[serde(skip)]
         lambda: Box<fn(inputs: HashMap<InputId, InputValue>) -> InputValue>,
-        // mock function to test in the web editor
+        /// mock function to test in the web editor
         mock_wasm_base64: String,
         mock_wasm_hash: String
     },

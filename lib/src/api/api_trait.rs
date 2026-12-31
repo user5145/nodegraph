@@ -1,5 +1,5 @@
 use std::collections::HashMap;
-use crate::{AlgorithmParamsVO, AlgorithmVO, InputId, InputValue, Step};
+use crate::{AlgorithmParamsVO, AlgorithmVO, InputId, InputValue, NodeResult};
 
 /// What hosts call to save, load, list and run algorithm definitions.
 pub trait AlgorithmFacade {
