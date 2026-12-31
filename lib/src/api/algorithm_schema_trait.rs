@@ -15,6 +15,11 @@ pub enum InputValue {
     NumberValue(f64),
 }
 
+pub struct Variable {
+    pub id: InputId,
+    pub init_value: InputValue,
+}
+
 /// Names a table axis. Human-readable, for easier debugging.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Deref)]
 pub struct AxisId(String);
@@ -120,10 +125,9 @@ pub enum NodeKind {
     SearchLoop {
         compare_by: CompareBy,
         best_output: InputId,
-        inputs: Vec<LoopInput>,
         candidates: Candidates,
         nodes: Vec<AlgorithmNode>,
-        outputs: Vec<LoopOutput>,
+        outputs: Vec<Output>,
     },
 
     /// Runs `nodes` until a run after which any of
@@ -132,12 +136,17 @@ pub enum NodeKind {
     /// only between runs, so every block in a run sees the same values. Outside, only `outputs`
     /// from the last run are readable.
     RepeatLoop {
-        inputs: Vec<LoopInput>,
         variables: HashMap<InputId, InputValue>,
         break_when: Vec<BreakRule>,
         nodes: Vec<AlgorithmNode>,
-        outputs: Vec<LoopOutput>,
+        outputs: Vec<Output>,
     },
+
+    ChangeVariable {
+        // overrides key with value
+        variables: HashMap<InputId, InputId>,
+        outputs: Vec<Output>,
+    }
 }
 
 /// `input_id` is none on the output axis; a missing clamp bound means no limit on that side.
@@ -195,23 +204,22 @@ pub enum BreakCondition {
 pub enum Candidates {
     /// Each candidate connects its own slots, one input per slot; none means not connected.
     Listed {
-        slots: Vec<Slot>,
         candidates: Vec<Candidate>,
     },
 
     /// One candidate per value of the range; the loop's inputs are shared by all of them.
-    Ranged(LoopRange),
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Slot {
-    pub id: InputId,
-    pub unit_label: String,
+    Ranged{
+        start: InputId,
+        end: InputId,
+        interval: InputId
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Candidate {
-    pub inputs: Vec<Option<InputId>>,
+    pub id: String,
+    /// inner inputId = outer inputId
+    pub inputs: HashMap<InputId, InputId>,
 }
 
 /// Stops a repeat loop after a run: `input_id`, a block (or a loop output) inside the loop or one
@@ -226,7 +234,7 @@ pub struct BreakRule {
 /// What the canvas around a loop reads as `<loop>.<name>`: the value of `from`, a block (or a
 /// loop's output) inside, after the last run, or in the winning candidate.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct LoopOutput {
+pub struct Output {
     pub name: InputId,
     pub from: InputId,
 }
