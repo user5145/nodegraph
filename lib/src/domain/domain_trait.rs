@@ -1,15 +1,15 @@
 use crate::{InputId};
 use crate::vo::{RunOutcome, ValidationStatus};
 
-trait ExecuteService {
+pub trait ExecuteService {
     fn run(&self, );
 }
 
-trait ValidateService {
+pub trait ValidateService {
     fn validate(&self, );
 }
 
-trait AlgorithmAggRoot {
+pub trait AlgorithmAggRoot {
     fn run(&self, ) -> RunOutcome;
     fn validate(&self, ) -> ValidationStatus;
     fn get_next_runnable_nodes(&self, ) -> Vec<InputId>;
