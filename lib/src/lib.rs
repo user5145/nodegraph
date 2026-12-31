@@ -1,6 +1,7 @@
 mod api;
 mod vo;
 mod domain;
+mod wasm_service;
 
 pub use api::*;
 pub use vo::InputId;

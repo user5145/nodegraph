@@ -1,10 +1,11 @@
-struct AlgorithmAggRootImpl {
-
-}
-
+use std::collections::HashMap;
 use crate::InputId;
 use crate::vo::{RunOutcome, ValidationStatus};
 use super::domain_trait::AlgorithmAggRoot;
+
+struct AlgorithmAggRootImpl {
+    wasmRuntimePerLambda: HashMap<InputId, WasmService>
+}
 
 impl AlgorithmAggRoot for AlgorithmAggRootImpl {
     fn run(&self) -> RunOutcome {

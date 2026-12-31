@@ -1,4 +1,6 @@
+use std::collections::HashMap;
 use crate::domain::domain_trait::AlgorithmAggRoot;
+use crate::InputId;
 
 pub struct AlgorithmAggRootFactory {}
 
@@ -8,6 +10,8 @@ impl AlgorithmAggRootFactory {
     }
 
     pub fn create(&self) -> Box<dyn AlgorithmAggRoot> {
-        todo!()
+        return AlgorithmAggRootImpl {
+            wasmRuntimePerLambda: HashMap::new()
+        }
     }
 }
