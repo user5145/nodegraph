@@ -1,12 +1,12 @@
 use wasmi::{Config, Engine, EnforcedLimits, Linker, Module, Store, StoreLimits, StoreLimitsBuilder, Val};
 
 struct WasmDynamicBlock {
-    wasmRuntime: Engine
+    wasm_runtime: WasmService
 }
 
 impl WasmDynamicBlock {
-    pub fn new(wasmRuntime: Engine) -> Self {
-
+    pub fn new(wasm_runtime: WasmS) -> Self {
+        wasm_runtime: WasmService::new()
     }
 }
 
