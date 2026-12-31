@@ -1,9 +1,9 @@
 mod schema_trait;
-mod api_trait;
-mod input_value;
-mod schema_params_trait;
+mod algorithm_facade_trait;
+mod input_value_dto;
+mod schema_params_dto;
 
 pub use schema_trait::*;
-pub use schema_params_trait::*;
-pub use api_trait::*;
-pub use input_value::InputValue;
+pub use schema_params_dto::*;
+pub use algorithm_facade_trait::*;
+pub use input_value_dto::InputValueDto;

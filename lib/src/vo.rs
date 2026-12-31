@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 use derive_more::Deref;
-use crate::InputValue;
+use crate::{AlgorithmDto, BreakRuleDto, InputValueDto};
 
 /// Names a table axis. Human-readable, for easier debugging.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Deref)]
@@ -40,7 +40,7 @@ pub enum Step {
 #[derive(Debug, Clone, PartialEq)]
 pub enum RunOutcome {
     Completed {
-        values: HashMap<InputId, InputValue>,
+        values: HashMap<InputId, InputValueDto>,
         steps: Vec<Step>,
     },
 
@@ -87,7 +87,37 @@ pub struct IterationRun {
 /// Out of range rules out only the candidate it happens in; an error stops the whole run.
 #[derive(Debug, Clone, PartialEq)]
 pub enum NodeResult {
-    Success(InputValue),
+    Success(InputValueDto),
     OutOfRange { reason: String },
     Error { reason: String },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Interpolation {
+    Step,
+    Linear,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum OutOfRangePolicy {
+    Error,
+    Clamp,
+    Off,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum CompareBy {
+    HigherWins,
+    LowerWins,
+}
+
+/// How a [`BreakRuleDto`] compares what it reads (on the left) with its value (on the right).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum BreakCondition {
+    MoreThan,
+    LessThan,
+    AtLeast,
+    AtMost,
+    Equals,
+    NotEquals,
 }

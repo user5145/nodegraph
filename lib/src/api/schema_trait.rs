@@ -1,20 +1,18 @@
 use std::collections::HashMap;
 
-use derive_more::Deref;
-
-use crate::{vo, InputValue};
+use crate::{vo, InputValueDto};
 use vo::*;
 
-pub struct Variable {
+pub struct VariableDto {
     pub id: InputId,
-    pub value: InputValue,
+    pub value: InputValueDto,
 }
 
 /// A definition as submitted or stored: configuration only, it can't run without
 /// [`AlgorithmParamsVO`].
 #[derive(Debug, Clone, PartialEq)]
-pub struct AlgorithmVO {
-    pub nodes: Vec<AlgorithmNode>,
+pub struct AlgorithmDto {
+    pub nodes: Vec<AlgorithmNodeDto>,
 }
 
 /// Other blocks read this block's value by `name`; a loop's values are read as `<loop>.<output>`.
@@ -22,10 +20,10 @@ pub struct AlgorithmVO {
 /// read through their axes, loops through their own fields. `min_width` and `min_height` are the
 /// least size the editor draws the block at, 0 for none: it grows past them to fit what it holds.
 #[derive(Debug, Clone, PartialEq)]
-pub struct AlgorithmNode {
+pub struct AlgorithmNodeDto {
     pub name: InputId,
     /// `type` in the JSON definition; `type` is a Rust keyword.
-    pub kind: NodeKind,
+    pub kind: NodeKindDto,
     pub input: Vec<InputId>,
     pub ui_pos_x: f64,
     pub ui_pos_y: f64,
@@ -34,11 +32,11 @@ pub struct AlgorithmNode {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub enum NodeKind {
+pub enum NodeKindDto {
     Axes {
-        axes: Vec<Axis>,
+        axes: Vec<AxisDto>,
         output_axis: AxisId,
-        points: Vec<Point>,
+        points: Vec<PointDto>,
         interpolation: Interpolation,
         out_of_range: OutOfRangePolicy,
     },
@@ -77,7 +75,7 @@ pub enum NodeKind {
         /// contains both static and dynamic inputs,
         /// all dynamic inputs get pre calculated, a loop is detected
         /// #[serde(skip)]
-        lambda: Box<fn(inputs: HashMap<InputId, InputValue>) -> InputValue>,
+        lambda: Box<fn(inputs: HashMap<InputId, InputValueDto>) -> InputValueDto>,
         /// mock function to test in the web editor
         mock_wasm_base64: String,
         mock_wasm_hash: String
@@ -90,9 +88,9 @@ pub enum NodeKind {
     SearchLoop {
         compare_by: CompareBy,
         best_output: InputId,
-        candidates: Candidates,
-        nodes: Vec<AlgorithmNode>,
-        outputs: Vec<Output>,
+        candidates: CandidatesDto,
+        nodes: Vec<AlgorithmNodeDto>,
+        outputs: Vec<OutputDto>,
     },
 
     /// Runs `nodes` until a run after which any of
@@ -101,22 +99,22 @@ pub enum NodeKind {
     /// only between runs, so every block in a run sees the same values. Outside, only `outputs`
     /// from the last run are readable.
     RepeatLoop {
-        variables: HashMap<InputId, InputValue>,
-        break_when: Vec<BreakRule>,
-        nodes: Vec<AlgorithmNode>,
-        outputs: Vec<Output>,
+        variables: HashMap<InputId, InputValueDto>,
+        break_when: Vec<BreakRuleDto>,
+        nodes: Vec<AlgorithmNodeDto>,
+        outputs: Vec<OutputDto>,
     },
 
     ChangeVariable {
         // overrides key with value
         variables: HashMap<InputId, InputId>,
-        outputs: Vec<Output>,
+        outputs: Vec<OutputDto>,
     }
 }
 
 /// `input_id` is none on the output axis; a missing clamp bound means no limit on that side.
 #[derive(Debug, Clone, PartialEq)]
-pub struct Axis {
+pub struct AxisDto {
     pub name_id: AxisId,
     pub input_id: Option<InputId>,
     pub clamp_max_value: Option<f64>,
@@ -125,45 +123,15 @@ pub struct Axis {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct Point {
+pub struct PointDto {
     pub coord: Vec<PointValue>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum Interpolation {
-    Step,
-    Linear,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum OutOfRangePolicy {
-    Error,
-    Clamp,
-    Off,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum CompareBy {
-    HigherWins,
-    LowerWins,
-}
-
-/// How a [`BreakRule`] compares what it reads (on the left) with its value (on the right).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum BreakCondition {
-    MoreThan,
-    LessThan,
-    AtLeast,
-    AtMost,
-    Equals,
-    NotEquals,
-}
-
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Candidates {
+pub enum CandidatesDto {
     /// Each candidate connects its own slots, one input per slot; none means not connected.
     Listed {
-        candidates: Vec<Candidate>,
+        candidates: Vec<CandidateDto>,
     },
 
     /// One candidate per value of the range; the loop's inputs are shared by all of them.
@@ -175,7 +143,7 @@ pub enum Candidates {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Candidate {
+pub struct CandidateDto {
     pub id: String,
     /// inner inputId = outer inputId
     pub inputs: HashMap<InputId, InputId>,
@@ -184,7 +152,7 @@ pub struct Candidate {
 /// Stops a repeat loop after a run: `input_id`, a block (or a loop output) inside the loop or one
 /// of the loop's variables as that run updated it, compared by `condition` with `value`.
 #[derive(Debug, Clone, PartialEq)]
-pub struct BreakRule {
+pub struct BreakRuleDto {
     pub condition: BreakCondition,
     pub input_id: InputId,
     pub compared_to: InputId,
@@ -193,13 +161,7 @@ pub struct BreakRule {
 /// What the canvas around a loop reads as `<loop>.<name>`: the value of `from`, a block (or a
 /// loop's output) inside, after the last run, or in the winning candidate.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Output {
+pub struct OutputDto {
     pub name: InputId,
     pub from: InputId,
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub enum LoadOutcome {
-    Found(AlgorithmVO),
-    Missing,
 }

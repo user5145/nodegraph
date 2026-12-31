@@ -1,10 +1,10 @@
-use crate::{AlgorithmParamsVO, AlgorithmVO};
+use crate::{AlgorithmParamsDto, AlgorithmDto};
 use crate::vo::{RunOutcome, ValidationStatus};
 
 /// What hosts call to save, load, list and run algorithm definitions.
 pub trait AlgorithmFacade {
-    fn validate(&self, algorithm: AlgorithmVO) -> ValidationStatus;
+    fn validate(&self, algorithm: AlgorithmDto) -> ValidationStatus;
 
     /// Returns all the steps, not only the final result, to make debugging easier.
-    fn run(&self, algorithm: AlgorithmVO, params: &AlgorithmParamsVO, mock_host: bool) -> RunOutcome;
+    fn run(&self, algorithm: AlgorithmDto, params: &AlgorithmParamsDto, mock_host: bool) -> RunOutcome;
 }
