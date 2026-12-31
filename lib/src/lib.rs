@@ -1,5 +1,6 @@
 mod api;
 mod vo;
+mod domain;
 
 pub use api::*;
 pub use vo::InputId;
