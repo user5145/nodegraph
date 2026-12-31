@@ -61,3 +61,17 @@ pub enum Step {
         runs: Vec<IterationRun>,
     },
 }
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct CandidateRun {
+    pub number: u32,
+    pub won: bool,
+    pub result: NodeResult,
+    pub steps: Vec<Step>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct IterationRun {
+    pub loop_value: f64,
+    pub steps: Vec<Step>,
+}

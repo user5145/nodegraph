@@ -4,17 +4,6 @@ use std::error::Error;
 use std::fmt;
 use derive_more::Deref;
 
-/// Names what a block reads: another block, a run input, a loop's value. Human-readable, for easier
-/// debugging.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Deref)]
-pub struct InputId( String );
-
-/// A value passed between blocks. Numbers only for now; other kinds are added as more variants.
-#[derive(Debug, Clone, PartialEq)]
-pub enum InputValue {
-    NumberValue(f64),
-}
-
 pub struct Variable {
     pub id: InputId,
     pub init_value: InputValue,
@@ -29,14 +18,6 @@ pub struct AlgorithmName(String);
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Deref)]
 pub struct AlgorithmVersion (String);
-
-/// Out of range rules out only the candidate it happens in; an error stops the whole run.
-#[derive(Debug, Clone, PartialEq)]
-pub enum NodeResult {
-    Success(InputValue),
-    OutOfRange { reason: String },
-    Error { reason: String },
-}
 
 /// What one run needs besides the saved definition: which version to run, and the inputs and
 /// lambdas it reads. A definition never stores these.
