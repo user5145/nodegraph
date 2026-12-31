@@ -2,22 +2,13 @@ use std::collections::HashMap;
 
 use derive_more::Deref;
 
-use crate::{InputId, InputValue};
+use crate::{vo, InputValue};
+use vo::*;
 
 pub struct Variable {
     pub id: InputId,
-    pub init_value: InputValue,
+    pub value: InputValue,
 }
-
-/// Names a table axis. Human-readable, for easier debugging.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Deref)]
-pub struct AxisId(String);
-
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Deref)]
-pub struct AlgorithmName(String);
-
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Deref)]
-pub struct AlgorithmVersion (String);
 
 /// A definition as submitted or stored: configuration only, it can't run without
 /// [`AlgorithmParamsVO`].
@@ -136,12 +127,6 @@ pub struct Axis {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Point {
     pub coord: Vec<PointValue>,
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct PointValue {
-    pub value: f64,
-    pub axis_id: AxisId,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
