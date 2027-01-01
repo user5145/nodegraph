@@ -69,6 +69,11 @@ let selectedLoop = $state<string | null>(null)
  * only the blocks.
  */
 let keptInputs = $state<string[]>(scopeOf(sample, []).runInputs)
+/**
+ * The mock value of each host input that has one set, standing in for the host's while the
+ * algorithm is tried here; any other is 0. Never part of the definition, so never exported.
+ */
+let mocks = $state<Record<string, number>>({})
 /** The input whose readers are outlined. */
 let highlightedInput = $state<string | null>(null)
 /** The popup naming a new algorithm is open. */
@@ -117,6 +122,12 @@ async function highlight(id: string | null) {
   if (first === undefined) return
   await tick()
   revealBlock(first)
+}
+
+// Its mock value goes with it: added again, it starts at 0.
+function removeInput(id: string) {
+  keptInputs = keptInputs.filter((kept) => kept !== id)
+  delete mocks[id]
 }
 
 function addInput(id: string) {
@@ -194,11 +205,12 @@ function refuseUrl(message: string) {
   log.warn(SCOPE, `refused a definition from a URL: ${message}`)
 }
 
-// The editor starts afresh on [next], dropping what was open; [loaded] is the JSON it was opened as,
-// so changes show against it.
+// The editor starts afresh on [next], dropping what was open, mock values back at 0; [loaded] is the
+// JSON it was opened as, so changes show against it.
 function open(next: AlgorithmDefinition, loaded: string) {
   selectedLoop = null
   keptInputs = scopeOf(next, []).runInputs
+  mocks = {}
   highlightedInput = null
   definition = next
   loadedJson = loaded
@@ -282,7 +294,9 @@ function exportJson(current: AlgorithmDefinition): string {
         onhighlight={highlight}
         nameProblem={(name) => inputNameProblem(name, definition.nodes, inputs)}
         onadd={addInput}
-        onremove={(id) => (keptInputs = keptInputs.filter((kept) => kept !== id))}
+        onremove={removeInput}
+        {mocks}
+        onmock={(id, value) => (mocks[id] = value)}
       />
       <BlockMenu {loops} {target} ontarget={(key) => (selectedLoop = key)} onadd={add} />
     </EditorSidebar>

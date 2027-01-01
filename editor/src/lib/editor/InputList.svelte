@@ -1,11 +1,13 @@
 <script lang="ts">
 import Button from '$lib/ui/Button.svelte'
 import type { InputEntry } from './inputEntriesOf'
+import NumberField from './NumberField.svelte'
 
 // The sidebar's inputs: what blocks read that isn't made on their canvas. The host's inputs come
 // with the run call; loop variables are carried by their repeat loops. Pressing one outlines the
 // blocks that read it. Only host inputs are added here, and one no block reads offers an ✕ in place
 // of its count: it stays listed until removed or the page reloads, and an export keeps only what blocks read.
+// Each host input has a mock value standing in for the host's, kept by the editor and never exported.
 type Props = {
   host: InputEntry[]
   /** Variables of every repeat loop, as `<loop>.<name>`: shown, set by their loops. */
@@ -17,8 +19,21 @@ type Props = {
   nameProblem: (name: string) => string
   onadd: (id: string) => void
   onremove: (id: string) => void
+  /** The mock value of each host input that has one set; any other is 0. */
+  mocks: Readonly<Record<string, number>>
+  onmock: (id: string, value: number) => void
 }
-let { host, variables, highlighted, onhighlight, nameProblem, onadd, onremove }: Props = $props()
+let {
+  host,
+  variables,
+  highlighted,
+  onhighlight,
+  nameProblem,
+  onadd,
+  onremove,
+  mocks,
+  onmock,
+}: Props = $props()
 
 const uid = $props.id()
 
@@ -29,12 +44,12 @@ const groups = $derived([
   {
     name: 'From the host',
     entries: host,
-    removable: true,
+    fromHost: true,
   },
   {
     name: 'Loop variables',
     entries: variables,
-    removable: false,
+    fromHost: false,
   },
 ])
 
@@ -57,8 +72,8 @@ function add(event: SubmitEvent) {
   <div class="head">
     <h2 id="{uid}-heading">Inputs</h2>
     <p class="caption">
-      Host inputs come with the run; loop variables are carried by their loops. Press one to outline the
-      blocks that read it.
+      Host inputs come with the run; their mock values stand in for them here and are never exported. Loop
+      variables are carried by their loops. Press one to outline the blocks that read it.
     </p>
   </div>
 
@@ -78,11 +93,20 @@ function add(event: SubmitEvent) {
               onclick={() => onhighlight(highlighted === entry.id ? null : entry.id)}
             >
               <span class="id">{entry.id}</span>
-              {#if !(group.removable && entry.readers === 0)}
+              {#if !(group.fromHost && entry.readers === 0)}
                 <span class="readers">{readersOf(entry)}</span>
               {/if}
             </Button>
-            {#if group.removable && entry.readers === 0}
+            {#if group.fromHost}
+              <span class="mock" title="Mock value: stands in for the host's here, never exported">
+                <NumberField
+                  value={mocks[entry.id] ?? 0}
+                  label="Mock value of {entry.id}"
+                  onchange={(value) => value !== null && onmock(entry.id, value)}
+                />
+              </span>
+            {/if}
+            {#if group.fromHost && entry.readers === 0}
               <Button
                 type="button"
                 variant="secondary"
@@ -201,6 +225,15 @@ function add(event: SubmitEvent) {
     flex: none;
     font-size: 11px;
     color: var(--text);
+  }
+  .mock {
+    flex: none;
+    width: 64px;
+  }
+  .mock :global(.number) {
+    height: 24px;
+    padding: 0 4px;
+    font-size: 12px;
   }
   .none {
     margin: 2px 8px 6px;
