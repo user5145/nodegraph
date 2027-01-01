@@ -471,3 +471,95 @@ fn given_a_loop_changing_a_run_input_when_it_runs_then_the_change_stays_inside_t
     // then: 100 from the loop's output, plus the rate as the run passed it
     assert_eq!(value_of(&outcome, "after"), Some(102.0));
 }
+
+const DOUBLE_WASM: [u8; 53] = [
+    0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00, // magic "\0asm", version 1
+    0x01, 0x06, 0x01, 0x60, 0x01, 0x7c, 0x01, 0x7c, // type section: (f64) -> f64
+    0x03, 0x02, 0x01, 0x00, // function section: one function of that type
+    0x07, 0x0d, 0x01, 0x09, b'c', b'a', b'l', b'c', b'u', b'l', b'a', b't', b'e', 0x00, 0x00, // export "calculate"
+    0x0a, 0x10, 0x01, 0x0e, 0x00, // code section: one body, 14 bytes, no locals
+    0x20, 0x00, // local.get 0
+    0x44, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x40, // f64.const 2.0
+    0xa2, // f64.mul
+    0x0b, // end
+];
+
+/// Adds one to its own global and returns it, like a MoonBit top-level counter.
+const COUNTER_WAT: &str = r#"(module
+    (global $count (mut f64) (f64.const 0))
+    (func (export "calculate") (result f64)
+        global.get $count f64.const 1 f64.add global.set $count
+        global.get $count))"#;
+
+fn wasm_block(name: &str, wasm: &[u8], input: &[&str]) -> AlgorithmNodeDto {
+    let kind = NodeKindDto::WasmDynamicBlock { expected_inputs: Vec::new(), calculate_wasm: wasm.to_vec(), wasm_hash: String::new() };
+    node(name, kind, input)
+}
+
+#[test]
+fn given_a_doubling_wasm_block_when_it_runs_then_it_returns_twice_its_input() {
+    // given
+    let nodes = vec![constant("half", 21.0), wasm_block("double", &DOUBLE_WASM, &["half"])];
+
+    // when
+    let outcome = run(nodes, &[]);
+
+    // then
+    assert_eq!(value_of(&outcome, "double"), Some(42.0));
+}
+
+/// A repeat loop whose inner Wasm counter decides when it stops, next to a second Wasm block with
+/// the same module.
+fn counter_blocks() -> Vec<AlgorithmNodeDto> {
+    let kind = NodeKindDto::RepeatLoop {
+        variables: HashMap::new(),
+        break_when: vec![BreakRuleDto { condition: BreakCondition::AtLeast, input_id: id("tick"), compared_to: id("three") }],
+        nodes: vec![constant("three", 3.0), wasm_block("tick", COUNTER_WAT.as_bytes(), &[])],
+        outputs: vec![output("ticks", "tick")],
+    };
+    vec![
+        node("count", kind, &[]),
+        sum("result", &["count.ticks"]),
+        wasm_block("other", COUNTER_WAT.as_bytes(), &[]),
+    ]
+}
+
+#[test]
+fn given_a_wasm_counter_in_a_repeat_loop_when_it_runs_then_each_run_sees_the_global_the_last_one_left() {
+    // given
+    let nodes = counter_blocks();
+
+    // when
+    let outcome = run(nodes, &[]);
+
+    // then: the loop stopped once the counter reached 3, while the other block counted only its own call
+    assert_eq!(value_of(&outcome, "result"), Some(3.0));
+    assert_eq!(value_of(&outcome, "other"), Some(1.0));
+}
+
+#[test]
+fn given_a_wasm_counter_when_the_facade_runs_twice_then_each_run_starts_from_the_initial_global() {
+    // given
+    let facade = AlgorithmFacadeImpl::new(MAX_LOOP_RUNS);
+
+    // when
+    let first = facade.run(AlgorithmDto { nodes: counter_blocks() }, &params(&[]), false);
+    let second = facade.run(AlgorithmDto { nodes: counter_blocks() }, &params(&[]), false);
+
+    // then
+    assert_eq!(value_of(&first, "result"), Some(3.0));
+    assert_eq!(value_of(&second, "result"), Some(3.0));
+}
+
+#[test]
+fn given_a_wasm_block_asking_for_imports_when_validated_then_it_is_incorrect() {
+    // given
+    let wasm = br#"(module (import "env" "read_file" (func)) (func (export "calculate") (result f64) f64.const 0))"#;
+    let nodes = vec![wasm_block("sneaky", wasm, &[])];
+
+    // when
+    let status = validate(nodes);
+
+    // then
+    assert!(reason_of(&status).starts_with("sneaky: its Wasm can't run"));
+}

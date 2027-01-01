@@ -7,15 +7,16 @@ use super::canvas::Canvas;
 use super::domain_trait::AlgorithmAggRoot;
 use super::node::{
     AlgorithmNode, AxesBlock, ChangeVariable, ConstantBlock, DivideBlock, MultiplyBlock, NodeKind, RepeatLoop, SearchLoop,
-    SumBlock, ThresholdBlock,
+    SumBlock, ThresholdBlock, WasmDynamicBlock,
 };
 use super::outer_canvases::OuterCanvases;
 use super::problems::Problems;
 use super::variables_version::VariablesVersion;
 
 /// Turns a definition into an aggregate. A definition never becomes one when two nodes of a canvas
-/// share a name, when its pipes loop, when its Wasm doesn't compile, or when a node's pipes, or a
-/// repeat loop's outputs and stop rules, carry different copies of the variables.
+/// share a name, when its pipes loop, when its Wasm doesn't load, or when a node's pipes, or a
+/// repeat loop's outputs and stop rules, carry different copies of the variables. Each Wasm block
+/// gets its own instance, so an aggregate (one run) keeps its Wasm globals from call to call.
 pub struct AlgorithmAggRootFactory {
     max_loop_runs: u32,
 }
@@ -228,9 +229,12 @@ impl AlgorithmAggRootFactory {
             NodeKindDto::Sum { .. } => NodeKind::Block(Box::new(SumBlock)),
             NodeKindDto::Multiply { .. } => NodeKind::Block(Box::new(MultiplyBlock)),
             NodeKindDto::Divide { .. } => NodeKind::Block(Box::new(DivideBlock)),
-            NodeKindDto::WasmDynamicBlock { .. } | NodeKindDto::HostDynamicBlock { .. } => {
-                todo!("Wasm and host blocks come later")
+            NodeKindDto::WasmDynamicBlock { calculate_wasm, .. } => {
+                let block = WasmDynamicBlock::new(calculate_wasm)
+                    .map_err(|reason| Problems::new(vec![format!("{}: {reason}", dto.name)]))?;
+                NodeKind::Block(Box::new(block))
             }
+            NodeKindDto::HostDynamicBlock { .. } => todo!("host blocks come later"),
             NodeKindDto::ChangeVariable { variables } => NodeKind::ChangeVariable(ChangeVariable { variables: variables.clone() }),
             NodeKindDto::SearchLoop { compare_by, best_output, candidates, nodes, outputs } => {
                 let inside = OuterCanvases::new(by_name, &dto.name, self.provided_by(candidates), outer);

@@ -26,3 +26,4 @@ pub(crate) use repeat_loop::RepeatLoop;
 pub(crate) use search_loop::SearchLoop;
 pub(crate) use sum_block::SumBlock;
 pub(crate) use threshold_block::ThresholdBlock;
+pub(crate) use wasm_dynamic_block::WasmDynamicBlock;
