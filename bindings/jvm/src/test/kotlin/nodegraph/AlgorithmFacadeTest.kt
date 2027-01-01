@@ -1,9 +1,11 @@
 package nodegraph
 
+import java.security.MessageDigest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import uniffi.nodegraph.HashStrategy
 import uniffi.nodegraph.InputValueDto
 import uniffi.nodegraph.JsonException
 import uniffi.nodegraph.RunOutcome
@@ -53,7 +55,7 @@ class AlgorithmFacadeTest {
         val lambdas = mapOf("double" to doubleTheSum)
 
         // when
-        val outcome = AlgorithmFacade(MAX_LOOP_RUNS).use { it.runJson(sumAndHostBlockJson, aAndB, lambdas, false) }
+        val outcome = AlgorithmFacade(MAX_LOOP_RUNS).use { it.runJson(sumAndHostBlockJson, aAndB, lambdas, emptyMap(), HashStrategy.OFF, false) }
 
         // then
         assertEquals(10.0, valueOf(outcome, "double"))
@@ -69,7 +71,7 @@ class AlgorithmFacadeTest {
 
         // when
         val outcome = AlgorithmFacade(MAX_LOOP_RUNS).use {
-            it.runJson(sumAndHostBlockJson, aAndB, mapOf("double" to failing), false)
+            it.runJson(sumAndHostBlockJson, aAndB, mapOf("double" to failing), emptyMap(), HashStrategy.OFF, false)
         }
 
         // then
@@ -84,7 +86,7 @@ class AlgorithmFacadeTest {
         val facade = AlgorithmFacade(MAX_LOOP_RUNS)
 
         // when
-        val outcome = facade.use { it.runJson(countingLoopJson, emptyMap(), emptyMap(), false) }
+        val outcome = facade.use { it.runJson(countingLoopJson, emptyMap(), emptyMap(), emptyMap(), HashStrategy.OFF, false) }
 
         // then
         assertEquals(3.0, valueOf(outcome, "result"))
@@ -116,5 +118,19 @@ class AlgorithmFacadeTest {
 
         // then
         errors.forEach { assertTrue(it.message.orEmpty().startsWith("maxLoopRuns must be from 0 to 4294967295"), it.message) }
+    }
+
+    @Test
+    fun `given a mocked host block and another SHA-256, when run with CRASH, then the whole run is rejected`() {
+        // given
+        val otherHash = MessageDigest.getInstance("SHA-256").digest("another module".toByteArray())
+
+        // when
+        val outcome = AlgorithmFacade(MAX_LOOP_RUNS).use {
+            it.runJson(sumAndHostBlockJson, aAndB, emptyMap(), mapOf("double" to otherHash), HashStrategy.CRASH, true)
+        }
+
+        // then
+        assertEquals(listOf("double: its Wasm doesn't match the SHA-256 passed for it"), (outcome as RunOutcome.Rejected).problems)
     }
 }

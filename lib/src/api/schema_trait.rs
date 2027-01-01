@@ -82,7 +82,6 @@ pub enum NodeKindDto {
         // [`SerializeAs`] in place of serde's `with` annotation."
         #[serde(with = "serde_with::As::<serde_with::base64::Base64>")]
         calculate_wasm: Vec<u8>, //fn(inputs: HashMap<InputId, InputValue>) -> InputValue>,
-        wasm_hash: String
     },
 
     HostDynamicBlock {
@@ -93,7 +92,6 @@ pub enum NodeKindDto {
         /// mock function to test in the web editor
         #[serde(with = "serde_with::As::<serde_with::base64::Base64>")]
         mock_wasm: Vec<u8>,
-        mock_wasm_hash: String
     },
 
     /// Runs `nodes` once per candidate and keeps the candidate with the best `best_output`. Every

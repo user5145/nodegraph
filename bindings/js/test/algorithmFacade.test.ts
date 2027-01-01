@@ -3,6 +3,8 @@ import {
   AlgorithmFacade,
   type AlgorithmNodeDto,
   BreakCondition,
+  type HashSha256,
+  HashStrategy,
   type HostLambda,
   type InputId,
   InputValueDto,
@@ -21,6 +23,7 @@ const DOUBLE_WAT = new TextEncoder().encode(
 
 const noVariables = new Map<InputId, InputValueDto>()
 const noLambdas = new Map<InputId, HostLambda>()
+const noHashes = new Map<InputId, HashSha256>()
 
 const number = (value: number) => new InputValueDto.NumberValue(value)
 
@@ -58,7 +61,6 @@ const wasmBlock = (name: string, input: string[]) =>
     new NodeKindDto.WasmDynamicBlock({
       expectedInputs: [],
       calculateWasm: DOUBLE_WAT,
-      wasmHash: '',
     }),
     input,
   )
@@ -69,7 +71,6 @@ const hostBlock = (name: string, input: string[]) =>
     new NodeKindDto.HostDynamicBlock({
       expectedInputs: [],
       mockWasm: DOUBLE_WAT,
-      mockWasmHash: '',
     }),
     input,
   )
@@ -128,6 +129,8 @@ const run = (
   variables = noVariables,
   lambdas = noLambdas,
   mockHost = false,
+  wasmHashes = noHashes,
+  hashStrategy = HashStrategy.Off,
 ): RunOutcome =>
   new AlgorithmFacade(MAX_LOOP_RUNS).run(
     {
@@ -135,6 +138,8 @@ const run = (
     },
     variables,
     lambdas,
+    wasmHashes,
+    hashStrategy,
     mockHost,
   )
 
@@ -334,6 +339,8 @@ describe('AlgorithmFacade', () => {
           double,
         ],
       ]),
+      noHashes,
+      HashStrategy.Off,
       false,
     )
 
@@ -351,6 +358,70 @@ describe('AlgorithmFacade', () => {
     // then
     expect(validating).toThrow(/missing field `uiPosX`/)
   })
+
+  it('given a Wasm block and the SHA-256 of its module, when run with Crash, then it runs', async () => {
+    // given
+    const nodes = [
+      constant('half', 21),
+      wasmBlock('double', [
+        'half',
+      ]),
+    ]
+    const hashes = new Map([
+      [
+        'double',
+        await crypto.subtle.digest('SHA-256', DOUBLE_WAT),
+      ],
+    ])
+
+    // when
+    const outcome = run(nodes, noVariables, noLambdas, false, hashes, HashStrategy.Crash)
+
+    // then
+    expect(blockValue(outcome, 'double')).toBe(42)
+  })
+
+  it('given a Wasm block and another SHA-256, when run with Crash, then the whole run is rejected', async () => {
+    // given
+    const nodes = [
+      constant('half', 21),
+      wasmBlock('double', [
+        'half',
+      ]),
+    ]
+    const otherModule = new TextEncoder().encode('another module').buffer
+    const hashes = new Map([
+      [
+        'double',
+        await crypto.subtle.digest('SHA-256', otherModule),
+      ],
+    ])
+
+    // when
+    const outcome = run(nodes, noVariables, noLambdas, false, hashes, HashStrategy.Crash)
+
+    // then
+    expect(outcome.tag).toBe(RunOutcome_Tags.Rejected)
+    expect(outcome.tag === RunOutcome_Tags.Rejected && outcome.inner.problems).toEqual([
+      "double: its Wasm doesn't match the SHA-256 passed for it",
+    ])
+  })
+
+  it('given a hash that is not 32 bytes, when run, then it throws before running', () => {
+    // given
+    const hashes = new Map([
+      [
+        'double',
+        new Uint8Array(3).buffer,
+      ],
+    ])
+
+    // when
+    const running = () => run([], noVariables, noLambdas, false, hashes, HashStrategy.Crash)
+
+    // then
+    expect(running).toThrow(/a SHA-256 is 32 bytes; got 3/)
+  })
 })
 
 /** What the editor exports for `sum` (adds the run variables `a` and `b`) and the host block `double`. */
@@ -367,7 +438,7 @@ const SUM_AND_HOST_BLOCK_JSON = `{
     },
     {
       "name": "double",
-      "type": { "kind": "HostDynamicBlock", "expectedInputs": [], "mockWasm": "", "mockWasmHash": "" },
+      "type": { "kind": "HostDynamicBlock", "expectedInputs": [], "mockWasm": "" },
       "input": ["sum"],
       "uiPosX": 0,
       "uiPosY": 0,

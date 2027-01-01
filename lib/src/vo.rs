@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 use derive_more::{Deref, Display};
+use sha2::{Digest, Sha256};
 use crate::{AlgorithmDto, BreakRuleDto, InputValueDto};
 
 /// Names a table axis. Human-readable, for easier debugging.
@@ -214,4 +215,43 @@ impl BreakCondition {
             Self::NotEquals => left != right,
         }
     }
+}
+
+/// The SHA-256 a host trusts for a block's Wasm, as its 32 bytes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deref)]
+pub struct HashSha256([u8; 32]);
+
+// A SHA-256 is 32 bytes; anything else the host passes is refused before the call runs.
+#[cfg(feature = "uniffi")]
+uniffi::custom_type!(HashSha256, Vec<u8>, {
+    lower: |hash| hash.hash().to_vec(),
+    try_lift: |bytes| <[u8; 32]>::try_from(bytes.as_slice())
+        .map(HashSha256::new)
+        .map_err(|_| uniffi::deps::anyhow::anyhow!("a SHA-256 is 32 bytes; got {}", bytes.len())),
+});
+
+impl HashSha256 {
+    pub fn new(hash: [u8; 32]) -> Self {
+        Self(hash)
+    }
+
+    pub fn hash(&self) -> [u8; 32] {
+        self.0
+    }
+
+    /// Takes the raw value, works out its SHA-256 on its own and compares it with this one.
+    pub fn valid(&self, compared: &[u8]) -> bool {
+        Sha256::digest(compared)[..] == self.0[..]
+    }
+}
+
+/// Whether a run checks its Wasm against the hashes the host passed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
+pub enum HashStrategy {
+    /// No Wasm is checked.
+    Off,
+    /// Every Wasm module the run executes must match the hash passed for its block; one that
+    /// doesn't, or has none, rejects the whole run before anything runs.
+    Crash,
 }

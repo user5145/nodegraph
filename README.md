@@ -28,7 +28,7 @@ What the editor exports for these two blocks, saved as `definition.json`:
     },
     {
       "name": "double",
-      "type": { "kind": "HostDynamicBlock", "expectedInputs": [], "mockWasm": "AGFzbQEAAAABBgFgAXwBfAMCAQAHDQEJY2FsY3VsYXRlAAAKEAEOACAARAAAAAAAAABAogs=", "mockWasmHash": "" },
+      "type": { "kind": "HostDynamicBlock", "expectedInputs": [], "mockWasm": "AGFzbQEAAAABBgFgAXwBfAMCAQAHDQEJY2FsY3VsYXRlAAAKEAEOACAARAAAAAAAAABAogs=" },
       "input": ["sum"],
       "uiPosX": 0,
       "uiPosY": 0,
@@ -58,8 +58,8 @@ use std::error::Error;
 use std::rc::Rc;
 
 use nodegraph::{
-    AlgorithmFacade, AlgorithmFacadeImpl, AlgorithmParamsDto, HostDynamicInput, InputId, InputValueDto, JsonDto,
-    RunOutcome,
+    AlgorithmFacade, AlgorithmFacadeImpl, AlgorithmParamsDto, HashStrategy, HostDynamicInput, InputId, InputValueDto,
+    JsonDto, RunOutcome,
 };
 
 fn main() -> Result<(), Box<dyn Error>> {
@@ -81,6 +81,8 @@ fn main() -> Result<(), Box<dyn Error>> {
             (InputId::new("b"), InputValueDto::NumberValue(3.0)),
         ]),
         host_dynamic_inputs: HashMap::from([(InputId::new("double"), double)]),
+        wasm_hashes: HashMap::new(),
+        hash_strategy: HashStrategy::Off, // Crash checks each Wasm against its SHA-256 in wasm_hashes
     };
 
     let outcome = facade.run_json(algorithm, &params, false)?;
@@ -99,8 +101,8 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use nodegraph::{
-    AlgorithmDto, AlgorithmFacade, AlgorithmFacadeImpl, AlgorithmNodeDto, AlgorithmParamsDto, HostDynamicInput,
-    InputId, InputValueDto, NodeKindDto, RunOutcome,
+    AlgorithmDto, AlgorithmFacade, AlgorithmFacadeImpl, AlgorithmNodeDto, AlgorithmParamsDto, HashStrategy,
+    HostDynamicInput, InputId, InputValueDto, NodeKindDto, RunOutcome,
 };
 
 /// Stands in for the lambda where the host can't run it, e.g. while validating: doubles its input.
@@ -124,7 +126,6 @@ fn main() {
         kind: NodeKindDto::HostDynamicBlock {
             expected_inputs: Vec::new(),
             mock_wasm: MOCK_WASM.as_bytes().to_vec(),
-            mock_wasm_hash: String::new(),
         },
         input: vec![InputId::new("sum")],
         ui_pos_x: 0.0,
@@ -145,6 +146,8 @@ fn main() {
             (InputId::new("b"), InputValueDto::NumberValue(3.0)),
         ]),
         host_dynamic_inputs: HashMap::from([(InputId::new("double"), double_lambda)]),
+        wasm_hashes: HashMap::new(),
+        hash_strategy: HashStrategy::Off, // Crash checks each Wasm against its SHA-256 in wasm_hashes
     };
 
     let facade = AlgorithmFacadeImpl::new(100); // loops may run at most 100 times
@@ -174,7 +177,7 @@ Then depend on it (`"nodegraph": "link:path/to/nodegraph/bindings/js"`) and use 
 ```ts
 import definitionJson from './definition.json?raw'
 import wasmUrl from 'nodegraph/nodegraph_js.wasm?url'
-import { AlgorithmFacade, type HostLambda, InputValueDto, RunOutcome_Tags, uniffiInitAsync } from 'nodegraph'
+import { AlgorithmFacade, HashStrategy, type HostLambda, InputValueDto, RunOutcome_Tags, uniffiInitAsync } from 'nodegraph'
 
 // Open the Wasm module once, before the first call.
 await uniffiInitAsync(wasmUrl)
@@ -194,7 +197,7 @@ const variables = new Map([
   ['b', new InputValueDto.NumberValue(3)],
 ])
 
-const outcome = facade.runJson(definitionJson, variables, new Map([['double', double]]), false)
+const outcome = facade.runJson(definitionJson, variables, new Map([['double', double]]), new Map(), HashStrategy.Off, false)
 
 if (outcome.tag === RunOutcome_Tags.Completed) {
   console.log(outcome.inner.values.get('double')?.inner[0]) // 10
@@ -207,6 +210,7 @@ if (outcome.tag === RunOutcome_Tags.Completed) {
 import wasmUrl from 'nodegraph/nodegraph_js.wasm?url'
 import {
   AlgorithmFacade,
+  HashStrategy,
   type HostLambda,
   InputValueDto,
   NodeKindDto,
@@ -237,7 +241,7 @@ const algorithm = {
     // `double` is a host block: the host's lambda of the same name works out its value.
     {
       name: 'double',
-      kind: new NodeKindDto.HostDynamicBlock({ expectedInputs: [], mockWasm, mockWasmHash: '' }),
+      kind: new NodeKindDto.HostDynamicBlock({ expectedInputs: [], mockWasm }),
       input: ['sum'],
       uiPosX: 0,
       uiPosY: 0,
@@ -258,7 +262,7 @@ const variables = new Map([
 ])
 
 const facade = new AlgorithmFacade(100) // loops may run at most 100 times
-const outcome = facade.run(algorithm, variables, new Map([['double', double]]), false)
+const outcome = facade.run(algorithm, variables, new Map([['double', double]]), new Map(), HashStrategy.Off, false)
 
 if (outcome.tag === RunOutcome_Tags.Completed) {
   console.log(outcome.inner.values.get('double')?.inner[0]) // 10

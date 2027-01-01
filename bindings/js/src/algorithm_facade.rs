@@ -1,8 +1,8 @@
 use std::collections::HashMap;
 
 use nodegraph::{
-    AlgorithmDto, AlgorithmFacade as _, AlgorithmFacadeImpl, AlgorithmParamsDto, InputId, InputValueDto, JsonDto,
-    JsonError, JsonService, RunOutcome, ValidationStatus,
+    AlgorithmDto, AlgorithmFacade as _, AlgorithmFacadeImpl, AlgorithmParamsDto, HashSha256, HashStrategy, InputId,
+    InputValueDto, JsonDto, JsonError, JsonService, RunOutcome, ValidationStatus,
 };
 
 use crate::host_lambda::HostLambda;
@@ -49,26 +49,32 @@ impl AlgorithmFacade {
         algorithm: JsonDto,
         variables: HashMap<InputId, InputValueDto>,
         host_dynamic_inputs: HashMap<InputId, Box<dyn HostLambda>>,
+        wasm_hashes: HashMap<InputId, HashSha256>,
+        hash_strategy: HashStrategy,
         mock_host: bool,
     ) -> Result<RunOutcome, JsonError> {
         let algorithm = self.json_service.from_json(&algorithm)?;
-        Ok(self.run(algorithm, variables, host_dynamic_inputs, mock_host))
+        Ok(self.run(algorithm, variables, host_dynamic_inputs, wasm_hashes, hash_strategy, mock_host))
     }
 
     /// Returns all the steps, not only the final result, to make debugging easier.
     /// `hostDynamicInputs` holds the lambdas of host blocks by block name; with `mockHost`, host
-    /// blocks run their mock Wasm instead.
+    /// blocks run their mock Wasm instead. `wasmHashes` holds the SHA-256 each block's Wasm must
+    /// match, checked as `hashStrategy` says.
     pub fn run(
         &self,
         algorithm: AlgorithmDto,
         variables: HashMap<InputId, InputValueDto>,
         host_dynamic_inputs: HashMap<InputId, Box<dyn HostLambda>>,
+        wasm_hashes: HashMap<InputId, HashSha256>,
+        hash_strategy: HashStrategy,
         mock_host: bool,
     ) -> RunOutcome {
         let host_dynamic_inputs = host_dynamic_inputs
             .into_iter()
             .map(|(block, lambda)| (block, lambda.into_host_dynamic_input()))
             .collect();
-        self.facade.run(algorithm, &AlgorithmParamsDto { variables, host_dynamic_inputs }, mock_host)
+        let params = AlgorithmParamsDto { variables, host_dynamic_inputs, wasm_hashes, hash_strategy };
+        self.facade.run(algorithm, &params, mock_host)
     }
 }

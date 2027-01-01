@@ -11,7 +11,7 @@
     },
     {
       "name": "double",
-      "type": { "kind": "HostDynamicBlock", "expectedInputs": [], "mockWasm": "AGFzbQEAAAABBgFgAXwBfAMCAQAHDQEJY2FsY3VsYXRlAAAKEAEOACAARAAAAAAAAABAogs=", "mockWasmHash": "" },
+      "type": { "kind": "HostDynamicBlock", "expectedInputs": [], "mockWasm": "AGFzbQEAAAABBgFgAXwBfAMCAQAHDQEJY2FsY3VsYXRlAAAKEAEOACAARAAAAAAAAABAogs=" },
       "input": ["sum"],
       "uiPosX": 0,
       "uiPosY": 0,

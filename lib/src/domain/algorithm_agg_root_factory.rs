@@ -1,7 +1,7 @@
 use std::collections::{HashMap, HashSet};
 
-use crate::{AlgorithmDto, AlgorithmNodeDto, BreakRuleDto, CandidatesDto, HostDynamicInput, InputId, NodeKindDto, OutputDto};
-use crate::vo::ValidationStatus;
+use crate::{AlgorithmDto, AlgorithmNodeDto, BreakRuleDto, CandidatesDto, HashSha256, HostDynamicInput, InputId, NodeKindDto, OutputDto};
+use crate::vo::{HashStrategy, ValidationStatus};
 use super::algorithm_agg_root_impl::AlgorithmAggRootImpl;
 use super::canvas::Canvas;
 use super::domain_trait::AlgorithmAggRoot;
@@ -9,37 +9,48 @@ use super::node::{
     AlgorithmNode, AxesBlock, ChangeVariable, ConstantBlock, DivideBlock, HostDynamicBlock, MultiplyBlock, NodeKind,
     RepeatLoop, SearchLoop, SumBlock, ThresholdBlock, WasmDynamicBlock,
 };
+use super::hash_service::HashService;
 use super::host_lambdas::HostLambdas;
 use super::outer_canvases::OuterCanvases;
 use super::problems::Problems;
 use super::variables_version::VariablesVersion;
+use super::wasm_hashes::WasmHashes;
 
 /// Turns a definition into an aggregate. A definition never becomes one when two nodes of a canvas
-/// share a name, when its pipes loop, when its Wasm doesn't load, or when a node's pipes, or a
-/// repeat loop's outputs and stop rules, carry different copies of the variables. Each Wasm block
+/// share a name, when its pipes loop, when its Wasm doesn't load or doesn't match the hash it must,
+/// or when a node's pipes, or a repeat loop's outputs and stop rules, carry different copies of the
+/// variables. Each Wasm block
 /// gets its own instance, so an aggregate (one run) keeps its Wasm globals from call to call.
 pub struct AlgorithmAggRootFactory {
     max_loop_runs: u32,
+    hash_service: HashService,
 }
 
 impl AlgorithmAggRootFactory {
     pub(crate) fn new(max_loop_runs: u32) -> Self {
-        Self { max_loop_runs }
+        Self { max_loop_runs, hash_service: HashService }
     }
 
     /// Builds each canvas's nodes in `build_order`, so a node's `variables_version` is known before
     /// the nodes it feeds. Every host block keeps its own handle to the lambda of its name from
     /// `host_dynamic_inputs`, and a missing one refuses the definition; `mock_host` runs their mock
-    /// Wasm instead, so the browser can run definitions that use them.
+    /// Wasm instead, so the browser can run definitions that use them. With `HashStrategy::Crash`, each
+    /// Wasm module built must match its block's SHA-256 in `wasm_hashes`.
     pub fn create(
         &self,
         algorithm: AlgorithmDto,
         host_dynamic_inputs: &HashMap<InputId, HostDynamicInput>,
         mock_host: bool,
+        wasm_hashes: &HashMap<InputId, HashSha256>,
+        hash_strategy: HashStrategy,
     ) -> Result<Box<dyn AlgorithmAggRoot>, ValidationStatus> {
         let host = if mock_host { HostLambdas::Mocked } else { HostLambdas::Passed(host_dynamic_inputs) };
+        let hashes = match hash_strategy {
+            HashStrategy::Off => WasmHashes::Off,
+            HashStrategy::Crash => WasmHashes::Crash(wasm_hashes),
+        };
         let canvas = self
-            .canvas_of(&algorithm.nodes, &VariablesVersion::Initial, None, host)
+            .canvas_of(&algorithm.nodes, &VariablesVersion::Initial, None, host, hashes)
             .map_err(|problems| problems.to_validation_status())?;
         Ok(Box::new(AlgorithmAggRootImpl::new(canvas, self.max_loop_runs)))
     }
@@ -52,6 +63,7 @@ impl AlgorithmAggRootFactory {
         start: &VariablesVersion,
         outer: Option<&OuterCanvases<'_>>,
         host: HostLambdas<'_>,
+        hashes: WasmHashes<'_>,
     ) -> Result<Canvas, Problems> {
         let by_name: HashMap<&InputId, &AlgorithmNodeDto> = nodes.iter().map(|node| (&node.name, node)).collect();
         if by_name.len() < nodes.len() {
@@ -67,7 +79,7 @@ impl AlgorithmAggRootFactory {
             let reads_variable = matches!(dto.kind, NodeKindDto::ChangeVariable { .. } | NodeKindDto::HostDynamicBlock { .. })
                 || reads.iter().any(|id| !by_name.contains_key(&id.node_name()) && !outer.is_some_and(|outer| outer.provides(id)));
             let variables_version = self.variables_version(name.as_str(), &upstream, reads_variable, start)?;
-            let node = self.node_of(dto, reads, variables_version, &by_name, outer, host)?;
+            let node = self.node_of(dto, reads, variables_version, &by_name, outer, host, hashes)?;
             built.insert(name, node);
         }
         Ok(Canvas::new(nodes.iter().filter_map(|dto| built.remove(&dto.name)).collect()))
@@ -214,6 +226,8 @@ impl AlgorithmAggRootFactory {
         Ok(carried.unwrap_or(fallback))
     }
 
+    // The node's own context, plus what the host passed for building blocks: lambdas and hashes.
+    #[allow(clippy::too_many_arguments)]
     fn node_of(
         &self,
         dto: &AlgorithmNodeDto,
@@ -222,6 +236,7 @@ impl AlgorithmAggRootFactory {
         by_name: &HashMap<&InputId, &AlgorithmNodeDto>,
         outer: Option<&OuterCanvases<'_>>,
         host: HostLambdas<'_>,
+        hashes: WasmHashes<'_>,
     ) -> Result<AlgorithmNode, Problems> {
         let input = match &dto.kind {
             NodeKindDto::Axes { .. } | NodeKindDto::SearchLoop { .. } | NodeKindDto::RepeatLoop { .. } => reads,
@@ -237,12 +252,14 @@ impl AlgorithmAggRootFactory {
             NodeKindDto::Multiply { .. } => NodeKind::Block(Box::new(MultiplyBlock)),
             NodeKindDto::Divide { .. } => NodeKind::Block(Box::new(DivideBlock)),
             NodeKindDto::WasmDynamicBlock { calculate_wasm, .. } => {
+                self.hash_service.verify(&dto.name, calculate_wasm, hashes)?;
                 let block = WasmDynamicBlock::new(calculate_wasm)
                     .map_err(|reason| Problems::new(vec![format!("{}: {reason}", dto.name)]))?;
                 NodeKind::Block(Box::new(block))
             }
             NodeKindDto::HostDynamicBlock { mock_wasm, .. } => match host {
                 HostLambdas::Mocked => {
+                    self.hash_service.verify(&dto.name, mock_wasm, hashes)?;
                     let block = WasmDynamicBlock::new(mock_wasm)
                         .map_err(|reason| Problems::new(vec![format!("{}: {reason}", dto.name)]))?;
                     NodeKind::Block(Box::new(block))
@@ -262,14 +279,14 @@ impl AlgorithmAggRootFactory {
                     compare_by: *compare_by,
                     best_output: best_output.clone(),
                     candidates: candidates.clone(),
-                    canvas: self.canvas_of(nodes, &VariablesVersion::LoopRunStart(dto.name.clone()), Some(&inside), host)?,
+                    canvas: self.canvas_of(nodes, &VariablesVersion::LoopRunStart(dto.name.clone()), Some(&inside), host, hashes)?,
                     outputs: outputs.clone(),
                 })
             }
             NodeKindDto::RepeatLoop { variables, break_when, nodes, outputs } => {
                 let inside = OuterCanvases::new(by_name, &dto.name, HashSet::new(), outer);
                 let start = VariablesVersion::LoopRunStart(dto.name.clone());
-                let canvas = self.canvas_of(nodes, &start, Some(&inside), host)?;
+                let canvas = self.canvas_of(nodes, &start, Some(&inside), host, hashes)?;
                 let end_version = self.end_version(&dto.name, &canvas, outputs, break_when)?;
                 NodeKind::RepeatLoop(RepeatLoop {
                     variables: variables.clone(),

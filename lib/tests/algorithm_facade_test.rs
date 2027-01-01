@@ -2,9 +2,10 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use base64::prelude::{BASE64_STANDARD, Engine as _};
+use sha2::{Digest, Sha256};
 use nodegraph::{
     AlgorithmDto, AlgorithmFacade, AlgorithmFacadeImpl, AlgorithmNodeDto, AlgorithmParamsDto, AxisDto, AxisId, BreakCondition, HostDynamicInput,
-    BreakRuleDto, CandidateDto, CandidatesDto, CompareBy, InputId, InputValueDto, Interpolation, JsonDto, JsonError, NodeKindDto, OutOfRangePolicy,
+    BreakRuleDto, CandidateDto, CandidatesDto, CompareBy, HashSha256, HashStrategy, InputId, InputValueDto, Interpolation, JsonDto, JsonError, NodeKindDto, OutOfRangePolicy,
     OutputDto, PointDto, PointValue, RunOutcome, Step, ValidationStatus,
 };
 
@@ -59,6 +60,8 @@ fn params(variables: &[(&str, f64)]) -> AlgorithmParamsDto {
     AlgorithmParamsDto {
         variables: variables.iter().map(|(name, value)| (id(name), InputValueDto::NumberValue(*value))).collect(),
         host_dynamic_inputs: HashMap::new(),
+        wasm_hashes: HashMap::new(),
+        hash_strategy: HashStrategy::Off,
     }
 }
 
@@ -494,7 +497,7 @@ const COUNTER_WAT: &str = r#"(module
         global.get $count))"#;
 
 fn wasm_block(name: &str, wasm: &[u8], input: &[&str]) -> AlgorithmNodeDto {
-    let kind = NodeKindDto::WasmDynamicBlock { expected_inputs: Vec::new(), calculate_wasm: wasm.to_vec(), wasm_hash: String::new() };
+    let kind = NodeKindDto::WasmDynamicBlock { expected_inputs: Vec::new(), calculate_wasm: wasm.to_vec() };
     node(name, kind, input)
 }
 
@@ -567,7 +570,7 @@ fn given_a_wasm_block_asking_for_imports_when_validated_then_it_is_incorrect() {
 }
 
 fn host_block(name: &str, input: &[&str]) -> AlgorithmNodeDto {
-    let kind = NodeKindDto::HostDynamicBlock { expected_inputs: Vec::new(), mock_wasm: DOUBLE_WASM.to_vec(), mock_wasm_hash: String::new() };
+    let kind = NodeKindDto::HostDynamicBlock { expected_inputs: Vec::new(), mock_wasm: DOUBLE_WASM.to_vec() };
     node(name, kind, input)
 }
 
@@ -683,7 +686,7 @@ fn sum_and_host_block_json(mock_wasm: &str) -> JsonDto {
   "nodes": [
     {{ "name": "sum", "type": {{ "kind": "Sum", "unitLabel": "" }}, "input": ["a", "b"],
       "uiPosX": 0, "uiPosY": 0, "minWidth": 0, "minHeight": 0 }},
-    {{ "name": "double", "type": {{ "kind": "HostDynamicBlock", "expectedInputs": [], "mockWasm": "{mock_wasm}", "mockWasmHash": "" }},
+    {{ "name": "double", "type": {{ "kind": "HostDynamicBlock", "expectedInputs": [], "mockWasm": "{mock_wasm}" }},
       "input": ["sum"], "uiPosX": 0, "uiPosY": 0, "minWidth": 0, "minHeight": 0 }}
   ]
 }}"#
@@ -770,4 +773,128 @@ fn given_json_quoting_a_control_character_when_validated_then_the_error_replaces
     let reason = unreadable_reason(status);
     assert!(reason.contains("unknown variant"), "{reason}");
     assert!(!reason.contains('\u{7}'));
+}
+
+/// 32 bytes from 64 hex digits.
+fn hex(text: &str) -> [u8; 32] {
+    let bytes: Vec<u8> = (0..text.len()).step_by(2).map(|i| u8::from_str_radix(&text[i..i + 2], 16).expect("hex digits")).collect();
+    bytes.try_into().expect("32 bytes")
+}
+
+fn sha256_of(bytes: &[u8]) -> HashSha256 {
+    HashSha256::new(Sha256::digest(bytes)[..].try_into().expect("a SHA-256 is 32 bytes"))
+}
+
+fn rejected_problems(outcome: &RunOutcome) -> Vec<String> {
+    match outcome {
+        RunOutcome::Rejected { problems } => problems.clone(),
+        _ => Vec::new(),
+    }
+}
+
+fn run_checked(nodes: Vec<AlgorithmNodeDto>, wasm_hashes: &[(&str, HashSha256)], hash_strategy: HashStrategy) -> RunOutcome {
+    let mut checked = params(&[]);
+    checked.wasm_hashes = wasm_hashes.iter().map(|(block, hash)| (id(block), *hash)).collect();
+    checked.hash_strategy = hash_strategy;
+    AlgorithmFacadeImpl::new(MAX_LOOP_RUNS).run(AlgorithmDto { nodes }, &checked, false)
+}
+
+#[test]
+fn given_the_sha256_of_abc_when_values_are_checked_then_only_abc_is_valid() {
+    // given: FIPS 180-2's example, SHA-256("abc")
+    let hash = HashSha256::new(hex("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"));
+
+    // when
+    let checked = [hash.valid(b"abc"), hash.valid(b"abd"), hash.valid(b"")];
+
+    // then
+    assert_eq!(checked, [true, false, false]);
+}
+
+#[test]
+fn given_a_wasm_block_matching_its_hash_when_run_with_crash_then_it_runs() {
+    // given
+    let nodes = vec![constant("half", 21.0), wasm_block("double", &DOUBLE_WASM, &["half"])];
+
+    // when
+    let outcome = run_checked(nodes, &[("double", sha256_of(&DOUBLE_WASM))], HashStrategy::Crash);
+
+    // then
+    assert_eq!(value_of(&outcome, "double"), Some(42.0));
+}
+
+#[test]
+fn given_a_wasm_block_not_matching_its_hash_when_run_with_crash_then_the_whole_run_is_rejected() {
+    // given
+    let nodes = vec![constant("half", 21.0), wasm_block("double", &DOUBLE_WASM, &["half"])];
+
+    // when
+    let outcome = run_checked(nodes, &[("double", sha256_of(b"another module"))], HashStrategy::Crash);
+
+    // then
+    assert_eq!(rejected_problems(&outcome), vec!["double: its Wasm doesn't match the SHA-256 passed for it".to_string()]);
+}
+
+#[test]
+fn given_a_wasm_block_without_a_hash_when_run_with_crash_then_the_whole_run_is_rejected() {
+    // given
+    let nodes = vec![constant("half", 21.0), wasm_block("double", &DOUBLE_WASM, &["half"])];
+
+    // when
+    let outcome = run_checked(nodes, &[], HashStrategy::Crash);
+
+    // then
+    assert_eq!(rejected_problems(&outcome), vec!["double: no SHA-256 was passed for its Wasm".to_string()]);
+}
+
+#[test]
+fn given_a_wasm_block_not_matching_its_hash_when_run_with_hashes_off_then_it_runs_unchecked() {
+    // given
+    let nodes = vec![constant("half", 21.0), wasm_block("double", &DOUBLE_WASM, &["half"])];
+
+    // when
+    let outcome = run_checked(nodes, &[("double", sha256_of(b"another module"))], HashStrategy::Off);
+
+    // then
+    assert_eq!(value_of(&outcome, "double"), Some(42.0));
+}
+
+#[test]
+fn given_a_wasm_block_inside_a_loop_not_matching_its_hash_when_run_with_crash_then_the_whole_run_is_rejected() {
+    // given: `tick` inside the loop and `other` outside it run the same counter module
+    let counter = sha256_of(COUNTER_WAT.as_bytes());
+
+    // when
+    let outcome = run_checked(counter_blocks(), &[("other", counter), ("tick", sha256_of(b"another module"))], HashStrategy::Crash);
+
+    // then
+    assert_eq!(rejected_problems(&outcome), vec!["tick: its Wasm doesn't match the SHA-256 passed for it".to_string()]);
+}
+
+#[test]
+fn given_a_host_block_when_run_with_crash_then_its_mock_is_checked_only_when_the_host_is_mocked() {
+    // given: no hash is passed for the host block's mock
+    let nodes = vec![constant("half", 21.0), host_block("lambda", &["half"])];
+    let mut checked = params(&[]);
+    checked.hash_strategy = HashStrategy::Crash;
+    checked.host_dynamic_inputs.insert(id("lambda"), double_the_half());
+    let facade = AlgorithmFacadeImpl::new(MAX_LOOP_RUNS);
+
+    // when
+    let mocked = facade.run(AlgorithmDto { nodes: nodes.clone() }, &checked, true);
+    let with_lambda = facade.run(AlgorithmDto { nodes }, &checked, false);
+
+    // then
+    assert_eq!(rejected_problems(&mocked), vec!["lambda: no SHA-256 was passed for its Wasm".to_string()]);
+    assert_eq!(value_of(&with_lambda, "lambda"), Some(42.0));
+}
+
+/// Doubles the value it gets as `half`.
+fn double_the_half() -> HostDynamicInput {
+    Rc::new(|values: HashMap<InputId, InputValueDto>| -> Result<InputValueDto, String> {
+        match values.get(&id("half")) {
+            Some(InputValueDto::NumberValue(half)) => Ok(InputValueDto::NumberValue(half * 2.0)),
+            None => Err("no half".to_string()),
+        }
+    })
 }

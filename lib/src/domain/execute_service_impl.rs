@@ -27,7 +27,7 @@ impl ExecuteServiceImpl {
 impl ExecuteService for ExecuteServiceImpl {
     /// A definition that doesn't validate is rejected before anything runs.
     fn run(&self, algorithm: AlgorithmDto, params: &AlgorithmParamsDto, mock_host: bool) -> RunOutcome {
-        match self.factory.create(algorithm, &params.host_dynamic_inputs, mock_host) {
+        match self.factory.create(algorithm, &params.host_dynamic_inputs, mock_host, &params.wasm_hashes, params.hash_strategy) {
             Ok(mut aggregate) => match aggregate.validate() {
                 ValidationStatus::OK {} => aggregate.run(params),
                 problems => self.rejected(problems),

@@ -7,11 +7,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
 import org.junit.jupiter.api.Test;
+import uniffi.nodegraph.HashStrategy;
 import uniffi.nodegraph.InputValueDto;
 import uniffi.nodegraph.IterationRun;
 import uniffi.nodegraph.JsonException;
@@ -23,6 +26,9 @@ import uniffi.nodegraph_jvm.HostLambda;
 /** The same bindings from plain Java: every type and call a Java host needs must be reachable. */
 class JavaCallerTest {
     private static final long MAX_LOOP_RUNS = 100;
+
+    /** The mock Wasm of the host block in sum_and_host_block.json, as that JSON carries it. */
+    private static final String MOCK_WASM_BASE64 = "AGFzbQEAAAABBgFgAXwBfAMCAQAHDQEJY2FsY3VsYXRlAAAKEAEOACAARAAAAAAAAABAogs=";
 
     private static String resource(String name) throws IOException {
         try (InputStream json = Objects.requireNonNull(JavaCallerTest.class.getResourceAsStream("/" + name), name)) {
@@ -40,7 +46,7 @@ class JavaCallerTest {
         // when
         RunOutcome outcome;
         try (AlgorithmFacade facade = new AlgorithmFacade(MAX_LOOP_RUNS)) {
-            outcome = facade.runJson(json, variables, Map.of("double", doubleTheSum), false);
+            outcome = facade.runJson(json, variables, Map.of("double", doubleTheSum), Map.of(), HashStrategy.OFF, false);
         }
 
         // then
@@ -56,7 +62,7 @@ class JavaCallerTest {
         // when
         RunOutcome outcome;
         try (AlgorithmFacade facade = new AlgorithmFacade(MAX_LOOP_RUNS)) {
-            outcome = facade.runJson(json, Map.of(), Map.of(), false);
+            outcome = facade.runJson(json, Map.of(), Map.of(), Map.of(), HashStrategy.OFF, false);
         }
 
         // then
@@ -78,5 +84,23 @@ class JavaCallerTest {
 
         // then
         assertTrue(error.getMessage().startsWith("the definition isn't JSON of the library's format"), error.getMessage());
+    }
+
+    @Test
+    void givenTheSha256OfTheMock_whenRunMockedWithCrash_thenItRuns() throws Exception {
+        // given
+        String json = resource("sum_and_host_block.json");
+        byte[] hash = MessageDigest.getInstance("SHA-256").digest(Base64.getDecoder().decode(MOCK_WASM_BASE64));
+        Map<String, InputValueDto> variables = Map.of("a", new InputValueDto.NumberValue(2), "b", new InputValueDto.NumberValue(3));
+
+        // when
+        RunOutcome outcome;
+        try (AlgorithmFacade facade = new AlgorithmFacade(MAX_LOOP_RUNS)) {
+            outcome = facade.runJson(json, variables, Map.of(), Map.of("double", hash), HashStrategy.CRASH, true);
+        }
+
+        // then: the mock doubles the sum
+        RunOutcome.Completed completed = (RunOutcome.Completed) outcome;
+        assertEquals(10.0, ((InputValueDto.NumberValue) completed.getValues().get("double")).getV1());
     }
 }
