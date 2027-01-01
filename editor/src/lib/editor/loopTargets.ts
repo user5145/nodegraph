@@ -15,11 +15,11 @@ export function loopTargets(nodes: AlgorithmBlock[], path: string[] = []): LoopT
     if (!isLoop(kind)) return []
     const inner = [
       ...path,
-      node.name.id,
+      node.name,
     ]
     return [
       {
-        key: blockKey(path, node.name.id),
+        key: blockKey(path, node.name),
         label: inner.join(' › '),
       },
       ...loopTargets(kind.nodes, inner),

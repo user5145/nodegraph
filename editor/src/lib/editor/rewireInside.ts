@@ -14,7 +14,7 @@ export function rewireInside(
 ) {
   const kind = loop.type
   if (!isLoop(kind)) return
-  if (kind.nodes.some((node) => node.name.id === shadowedBy)) return
+  if (kind.nodes.some((node) => node.name === shadowedBy)) return
   rewireCanvas(kind.nodes, loop, rename)
   for (const node of kind.nodes) rewireInside(node, shadowedBy, rename)
 }

@@ -31,12 +31,16 @@ let { kind }: Props = $props()
       <path d="M5 12h14" />
       <circle cx="12" cy="6.5" r="1.4" />
       <circle cx="12" cy="17.5" r="1.4" />
-    {:else if kind === 'Lambda'}
+    {:else if kind === 'HostDynamicBlock'}
       <path d="M6 20l6-10M8 4h2.5L18 20" />
     {:else if kind === 'RepeatLoop'}
       <!-- round and round -->
       <path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3" />
       <path d="M18 3v4h-4" />
+    {:else if kind === 'ChangeVariable'}
+      <!-- a value going into a variable -->
+      <path d="M3 12h9M9 8l4 4-4 4" />
+      <rect x="15" y="6" width="6" height="12" rx="1.5" />
     {:else}
       <!-- searching -->
       <circle cx="10" cy="10" r="6" />

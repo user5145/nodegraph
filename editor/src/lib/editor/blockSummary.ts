@@ -1,16 +1,16 @@
 import type { AlgorithmBlock } from '$lib/editor/algorithmDefinition'
 import type { ConstantValue } from './constantValue'
+import { loopRangeOf } from './loopRangeOf'
 
 /**
- * The line under a card's name saying what the block does. A loop's range reads its parts around
+ * The line under a card's name saying what the block does. A search's range reads its parts around
  * the loop, where its card stands: [named] gives the constant a part reads there, shown by its value.
  */
 export function blockSummary(
   node: AlgorithmBlock,
   named: (id: string) => ConstantValue | undefined,
 ): string {
-  const rangePart = (read: { id: string }) =>
-    read.id === '' ? '?' : String(named(read.id)?.value ?? read.id)
+  const rangePart = (read: string) => (read === '' ? '?' : String(named(read)?.value ?? read))
   const kind = node.type
   switch (kind.kind) {
     case 'Constant':
@@ -23,14 +23,21 @@ export function blockSummary(
       return `multiplies ${counted(node.input.length, 'input')}${resultUnit(kind.unitLabel)}`
     case 'Divide':
       return `dividend ÷ ${counted(Math.max(node.input.length - 1, 0), 'divisor')}${resultUnit(kind.unitLabel)}`
-    case 'Lambda':
+    case 'HostDynamicBlock':
       return counted(node.input.length, 'input')
     case 'Axes':
       return `${kind.interpolation.toLowerCase()} · ${kind.points.length} points`
     case 'RepeatLoop':
-      return `${kind.range.id.id} ${rangePart(kind.range.start)}…${rangePart(kind.range.end)} every ${rangePart(kind.range.interval)}`
-    case 'SearchLoop':
-      return `${kind.compareBy === 'HIGHER_WINS' ? 'highest' : 'lowest'} ${kind.score.id} wins`
+      return `${counted(Object.keys(kind.variables).length, 'variable')} · ${counted(kind.breakWhen.length, 'stop rule')}`
+    case 'SearchLoop': {
+      const best = `${kind.compareBy === 'HigherWins' ? 'highest' : 'lowest'} ${kind.bestOutput === '' ? '?' : kind.bestOutput} wins`
+      const range = loopRangeOf(kind)
+      return range === undefined
+        ? `${counted(kind.candidates.kind === 'Listed' ? kind.candidates.candidates.length : 0, 'candidate')} · ${best}`
+        : `${rangePart(range.start)}…${rangePart(range.end)} every ${rangePart(range.interval)} · ${best}`
+    }
+    case 'ChangeVariable':
+      return `sets ${counted(Object.keys(kind.variables).length, 'variable')}`
   }
 }
 

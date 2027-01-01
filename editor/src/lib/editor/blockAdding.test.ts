@@ -81,14 +81,25 @@ describe('what a new block is called', () => {
       blocks: [],
       constants: [],
       loopValues: [],
+      around: [],
       variables: [],
       runInputs: [
         'threshold2',
       ],
     }
 
-    expect(freeBlockName('Threshold', nodes, scope)).toBe('threshold4')
-    expect(freeBlockName('RepeatLoop', nodes, scope)).toBe('repeat1')
+    expect(freeBlockName('Threshold', nodes, scope, nodes)).toBe('threshold4')
+    expect(freeBlockName('RepeatLoop', nodes, scope, nodes)).toBe('repeat1')
+    expect(freeBlockName('ChangeVariable', nodes, scope, nodes)).toBe('change1')
+  })
+
+  it('given a block of the next free name on another canvas, when a block is added, then it takes the number after it', () => {
+    const definition = savingsDefinition()
+    const savings = definition.nodes[0].type
+    if (savings.kind !== 'RepeatLoop') throw new Error('fixture changed')
+    savings.nodes.push(lambda('sum1', []))
+
+    expect(addBlock(definition, [], 'Sum', [])).toBe('sum2')
   })
 })
 
@@ -138,35 +149,26 @@ describe('adding a block', () => {
     if (savings.kind !== 'RepeatLoop') throw new Error('fixture changed')
     const added = savings.nodes.at(-1)
     expect(key).toBe('savings/threshold1')
-    expect(added?.name.id).toBe('threshold1')
+    expect(added?.name).toBe('threshold1')
     expect(added?.type.kind).toBe('Threshold')
     expect(added?.uiPosY).toBe(20)
-    expect(added?.uiPosX).toBeGreaterThanOrEqual(560 + 240 + 40)
-    // savings, report and the savings range's three constants, as before
-    expect(definition.nodes).toHaveLength(5)
+    expect(added?.uiPosX).toBeGreaterThanOrEqual(840 + 240 + 40)
+    // savings and report, as before
+    expect(definition.nodes).toHaveLength(2)
   })
 
-  it('given the top level, when a loop is added, then it is an empty loop whose range reads constants beside it', () => {
+  it('given the top level, when a repeat loop is added, then it is an empty loop, with no variables or stop rules yet', () => {
     const definition = savingsDefinition()
 
     addBlock(definition, [], 'RepeatLoop', [])
 
-    const added = definition.nodes.find((node) => node.name.id === 'repeat1')
-    expect(added?.type).toMatchObject({
+    const added = definition.nodes.find((node) => node.name === 'repeat1')
+    expect(added?.type).toEqual({
       kind: 'RepeatLoop',
+      variables: {},
+      breakWhen: [],
       nodes: [],
       outputs: [],
-      range: {
-        start: {
-          id: 'runFrom',
-        },
-        end: {
-          id: 'runTo',
-        },
-        interval: {
-          id: 'runEvery',
-        },
-      },
     })
     expect(scopeOf(definition, []).blocks).toContain('savings.nextBalance')
   })
@@ -180,12 +182,12 @@ describe('adding a block', () => {
         [
           'nowhere',
         ],
-        'Lambda',
+        'HostDynamicBlock',
         [],
       ),
     ).toBe('')
-    // savings, report and the savings range's three constants, as before
-    expect(definition.nodes).toHaveLength(5)
+    // savings and report, as before
+    expect(definition.nodes).toHaveLength(2)
   })
 })
 

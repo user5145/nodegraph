@@ -1,5 +1,5 @@
 import type { AlgorithmBlock, BlockKind } from '$lib/editor/algorithmDefinition'
-import { edgeRowsOf } from './edgeRowsOf'
+import { edgeReadsOf } from './edgeReadsOf'
 import { isLoop } from './isLoop'
 import { readsOf } from './readsOf'
 
@@ -9,19 +9,12 @@ import { readsOf } from './readsOf'
  * goes. [loop] is the loop the canvas is the inside of, whose inner edge reads from it too.
  */
 export function dropUnreadConstants(nodes: AlgorithmBlock[], loop: BlockKind | null) {
-  const edgeReads = (loop === null ? [] : edgeRowsOf(loop)).flatMap((row) =>
-    row.kind === 'port' && row.id !== ''
-      ? [
-          row.id,
-        ]
-      : [],
-  )
   const read = new Set([
     ...nodes.flatMap(readsOf),
-    ...edgeReads,
+    ...(loop === null ? [] : edgeReadsOf(loop)),
   ])
   // Rebuilt once rather than spliced per constant, which would be quadratic.
-  const kept = nodes.filter((node) => node.type.kind !== 'Constant' || read.has(node.name.id))
+  const kept = nodes.filter((node) => node.type.kind !== 'Constant' || read.has(node.name))
   if (kept.length < nodes.length) nodes.splice(0, nodes.length, ...kept)
   for (const node of nodes) {
     if (isLoop(node.type)) dropUnreadConstants(node.type.nodes, node.type)

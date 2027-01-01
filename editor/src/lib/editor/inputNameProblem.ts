@@ -22,7 +22,7 @@ function namesIn(nodes: AlgorithmBlock[]): Set<string> {
   const names = new Set<string>()
   const visit = (canvas: AlgorithmBlock[]) => {
     for (const node of canvas) {
-      names.add(node.name.id)
+      names.add(node.name)
       const kind = node.type
       if (!isLoop(kind)) continue
       for (const value of loopValuesOf(kind)) names.add(value)

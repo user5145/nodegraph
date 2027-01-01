@@ -7,47 +7,39 @@
 import { z } from 'zod'
 
 export const BreakCondition = z.enum({
-  MoreThan: 'MORE_THAN',
-  LessThan: 'LESS_THAN',
-  AtLeast: 'AT_LEAST',
-  AtMost: 'AT_MOST',
-  Equals: 'EQUALS',
-  NotEquals: 'NOT_EQUALS',
+  MoreThan: 'MoreThan',
+  LessThan: 'LessThan',
+  AtLeast: 'AtLeast',
+  AtMost: 'AtMost',
+  Equals: 'Equals',
+  NotEquals: 'NotEquals',
 })
 export type BreakCondition = z.infer<typeof BreakCondition>
 
 export const CompareBy = z.enum({
-  HigherWins: 'HIGHER_WINS',
-  LowerWins: 'LOWER_WINS',
+  HigherWins: 'HigherWins',
+  LowerWins: 'LowerWins',
 })
 export type CompareBy = z.infer<typeof CompareBy>
 
 export const Interpolation = z.enum({
-  Step: 'STEP',
-  Linear: 'LINEAR',
+  Step: 'Step',
+  Linear: 'Linear',
 })
 export type Interpolation = z.infer<typeof Interpolation>
 
 export const OutOfRangePolicy = z.enum({
-  Error: 'ERROR',
-  Clamp: 'CLAMP',
-  Off: 'OFF',
+  Error: 'Error',
+  Clamp: 'Clamp',
+  Off: 'Off',
 })
 export type OutOfRangePolicy = z.infer<typeof OutOfRangePolicy>
 
 /** A block's name, and how other blocks and loops point at it. */
-export const BlockId = z.object({
-  id: z.string(),
-})
+export const BlockId = z.string()
 export type BlockId = z.infer<typeof BlockId>
 
-const AxisId = z.object({
-  id: z.string(),
-})
-
-const LambdaId = z.object({
-  id: z.string(),
-})
+const AxisId = z.string()
 
 export const TableAxis = z.object({
   nameId: AxisId,
@@ -68,61 +60,49 @@ export const TablePoint = z.object({
 })
 export type TablePoint = z.infer<typeof TablePoint>
 
-export const LoopRange = z.object({
-  id: BlockId,
-  unitLabel: z.string(),
-  start: BlockId,
-  end: BlockId,
-  interval: BlockId,
+/** A repeat loop variable's value at the loop's first run. */
+export const VariableValue = z.object({
+  kind: z.literal('NumberValue'),
+  value: z.number(),
 })
-export type LoopRange = z.infer<typeof LoopRange>
+export type VariableValue = z.infer<typeof VariableValue>
 
-export const LoopInput = z.object({
-  id: BlockId,
-  unitLabel: z.string(),
-  source: BlockId.nullable(),
-})
-export type LoopInput = z.infer<typeof LoopInput>
-
-export const LoopVariable = z.object({
-  name: BlockId,
-  start: BlockId,
-  update: BlockId,
-})
-export type LoopVariable = z.infer<typeof LoopVariable>
-
+/** What the canvas around a loop reads as `<loop>.<name>`: the value of the block `from` inside. */
 export const LoopOutput = z.object({
   name: BlockId,
   from: BlockId,
 })
 export type LoopOutput = z.infer<typeof LoopOutput>
 
+/** Stops a repeat loop after a run: the value of `inputId`, compared by `condition` with the value of `comparedTo`. */
 export const BreakRule = z.object({
   condition: BreakCondition,
   inputId: BlockId,
-  value: z.number(),
+  comparedTo: BlockId,
 })
 export type BreakRule = z.infer<typeof BreakRule>
 
-const CandidateSlot = z.object({
-  id: BlockId,
-  unitLabel: z.string(),
+/** One listed candidate: each slot read inside (the key) gets the value of the id read around the loop. */
+const Candidate = z.object({
+  id: z.string(),
+  inputs: z.record(BlockId, BlockId),
 })
 
-const Candidate = z.object({
-  inputs: z.array(BlockId.nullable()),
+/** One candidate per value from `start` to `end`, every `interval`: ids read around the loop. */
+export const RangedCandidates = z.object({
+  start: BlockId,
+  end: BlockId,
+  interval: BlockId,
+  kind: z.literal('Ranged'),
 })
+export type RangedCandidates = z.infer<typeof RangedCandidates>
 
 export const SearchCandidates = z.discriminatedUnion('kind', [
   z.object({
-    slots: z.array(CandidateSlot),
     candidates: z.array(Candidate),
     kind: z.literal('Listed'),
   }),
-  z.object({
-    range: LoopRange,
-    kind: z.literal('Ranged'),
-  }),
+  RangedCandidates,
 ])
 export type SearchCandidates = z.infer<typeof SearchCandidates>
 
@@ -147,11 +127,16 @@ const DivideKind = z.object({
   kind: z.literal('Divide'),
 })
 
-export const LambdaKind = z.object({
-  lambdaId: LambdaId,
-  kind: z.literal('Lambda'),
+/**
+ * A lambda: the host's lambda of the block's name works out its value, from the block's inputs and
+ * the variables it sees. `mockWasm` (base64) runs in its place where the host can't; empty for now.
+ */
+export const HostDynamicBlockKind = z.object({
+  expectedInputs: z.array(BlockId),
+  mockWasm: z.string(),
+  kind: z.literal('HostDynamicBlock'),
 })
-export type LambdaKind = z.infer<typeof LambdaKind>
+export type HostDynamicBlockKind = z.infer<typeof HostDynamicBlockKind>
 
 const MultiplyKind = z.object({
   unitLabel: z.string(),
@@ -162,10 +147,12 @@ const MultiplyKind = z.object({
 // zod docs: https://zod.dev/api#recursive-objects
 // "To define a self-referential type, use a getter on the key."
 // "This lets JavaScript resolve the cyclical schema at runtime."
+/**
+ * Runs its blocks until a run after which any of `breakWhen` holds. Blocks inside read its
+ * `variables` as `<loop>.<name>`; a ChangeVariable inside changes them for the next run.
+ */
 export const RepeatLoopKind = z.object({
-  range: LoopRange,
-  inputs: z.array(LoopInput),
-  variables: z.array(LoopVariable),
+  variables: z.record(BlockId, VariableValue),
   breakWhen: z.array(BreakRule),
   get nodes() {
     return z.array(AlgorithmBlock)
@@ -175,10 +162,10 @@ export const RepeatLoopKind = z.object({
 })
 export type RepeatLoopKind = z.infer<typeof RepeatLoopKind>
 
+/** Runs its blocks once per candidate, which they read as `candidate`, and keeps the best `bestOutput`. */
 export const SearchLoopKind = z.object({
   compareBy: CompareBy,
-  score: BlockId,
-  inputs: z.array(LoopInput),
+  bestOutput: BlockId,
   candidates: SearchCandidates,
   get nodes() {
     return z.array(AlgorithmBlock)
@@ -187,6 +174,16 @@ export const SearchLoopKind = z.object({
   kind: z.literal('SearchLoop'),
 })
 export type SearchLoopKind = z.infer<typeof SearchLoopKind>
+
+/**
+ * Passes its one input on unchanged, and gives the blocks downstream of it a copy of the variables
+ * where each key takes the value of the id it names.
+ */
+export const ChangeVariableKind = z.object({
+  variables: z.record(BlockId, BlockId),
+  kind: z.literal('ChangeVariable'),
+})
+export type ChangeVariableKind = z.infer<typeof ChangeVariableKind>
 
 const SumKind = z.object({
   unitLabel: z.string(),
@@ -204,10 +201,11 @@ export const BlockKind = z.discriminatedUnion('kind', [
   TableKind,
   ConstantKind,
   DivideKind,
-  LambdaKind,
+  HostDynamicBlockKind,
   MultiplyKind,
   RepeatLoopKind,
   SearchLoopKind,
+  ChangeVariableKind,
   SumKind,
   ThresholdKind,
 ])
@@ -227,9 +225,10 @@ export const AlgorithmBlock = z.object({
 })
 export type AlgorithmBlock = z.infer<typeof AlgorithmBlock>
 
+/** `generatedAt` is when the file was exported, in UTC; an export always writes it. */
 export const AlgorithmDefinition = z.object({
   name: z.string(),
-  version: z.string(),
+  generatedAt: z.string().optional(),
   nodes: z.array(AlgorithmBlock),
 })
 export type AlgorithmDefinition = z.infer<typeof AlgorithmDefinition>

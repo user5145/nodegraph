@@ -13,7 +13,7 @@ describe('new blocks', () => {
     const block = newBlock('Threshold', 'gate', 40, 300)
 
     expect(block.input).toHaveLength(3)
-    expect(block.input.every((input) => input.id === '')).toBe(true)
+    expect(block.input.every((input) => input === '')).toBe(true)
     expect([
       block.uiPosX,
       block.uiPosY,
@@ -27,7 +27,7 @@ describe('new blocks', () => {
     const block = newBlock('Axes', 'curve', 0, 0)
 
     expect(
-      block.type.kind === 'Axes' && block.type.axes.find((axis) => axis.nameId.id === 'y')?.inputId,
+      block.type.kind === 'Axes' && block.type.axes.find((axis) => axis.nameId === 'y')?.inputId,
     ).toBeNull()
   })
 

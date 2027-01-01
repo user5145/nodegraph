@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { AlgorithmBlock } from '$lib/editor/algorithmDefinition'
 import {
+  changeVariable,
   lambda,
   product,
   quotient,
@@ -12,15 +13,14 @@ import { connectInput } from './connectInput'
 import { inputRowsOf } from './inputRowsOf'
 import { newBlock } from './newBlock'
 import { readsOf } from './readsOf'
-import { scopeOf } from './scopeOf'
 
 // Input rows and connecting them: the spare row adds an input, and disconnecting keeps only
 // connected inputs where their count is free.
 
 const savings = (): AlgorithmBlock => savingsDefinition().nodes[0]
-const loopOf = (block: AlgorithmBlock) => {
-  if (block.type.kind !== 'RepeatLoop') throw new Error('fixture changed')
-  return block.type
+const changesOf = (block: AlgorithmBlock) => {
+  if (block.type.kind !== 'ChangeVariable') throw new Error('not a variable change')
+  return block.type.variables
 }
 const spare = {
   kind: 'spare',
@@ -41,24 +41,27 @@ describe('input rows', () => {
     ])
   })
 
-  it("given a repeat loop, when its rows are listed, then its range's parts come first, then each variable's start, the loop inputs and a spare row", () => {
-    expect(inputRowsOf(savings()).map((row) => `${row.label}=${row.id}:${row.place.kind}`)).toEqual(
-      [
-        'month from=savingsStart:range',
-        'month to=savingsEnd:range',
-        'month every=savingsStep:range',
-        'balance start=deposit:variableStart',
-        'new input=:spare',
-      ],
-    )
+  it('given a repeat loop, when its rows are listed, then it has none: its blocks read what they need around it by name', () => {
+    expect(inputRowsOf(savings())).toEqual([])
+  })
+
+  it("given a search loop over a range, when its rows are listed, then they are the range's start, end and interval", () => {
+    const rows = inputRowsOf(newBlock('SearchLoop', 'pick', 0, 0))
+
+    expect(rows.map((row) => `${row.label}=${row.id}:${row.place.kind}`)).toEqual([
+      'candidate from=:range',
+      'candidate to=:range',
+      'candidate every=:range',
+    ])
   })
 
   it("given a range's part, when disconnected and then connected, then it keeps its place and reads the new source", () => {
-    const block = savings()
+    const block = newBlock('SearchLoop', 'pick', 0, 0)
     const end = {
       kind: 'range',
       part: 'end',
     } as const
+    connectInput(block, end, 'lastYear')
 
     connectInput(block, end, '')
     const disconnected = inputRowsOf(block)[1].id
@@ -66,25 +69,10 @@ describe('input rows', () => {
 
     expect(disconnected).toBe('')
     expect(inputRowsOf(block)[1]).toEqual({
-      label: 'month to',
+      label: 'candidate to',
       id: 'windowEnd',
       place: end,
     })
-  })
-
-  it("given a variable's start, when disconnected, then the variable stays, waiting for a start", () => {
-    const block = savings()
-
-    connectInput(
-      block,
-      {
-        kind: 'variableStart',
-        index: 0,
-      },
-      '',
-    )
-
-    expect(loopOf(block).variables[0].start.id).toBe('')
   })
 })
 
@@ -96,7 +84,7 @@ describe('connecting an input', () => {
 
     connectInput(block, spare, 'bonus')
 
-    expect(block.input.map((input) => input.id)).toEqual([
+    expect(block.input).toEqual([
       'interest',
       'bonus',
     ])
@@ -119,7 +107,7 @@ describe('connecting an input', () => {
       '',
     )
 
-    expect(block.input.map((input) => input.id)).toEqual([
+    expect(block.input).toEqual([
       'a',
       'c',
     ])
@@ -224,12 +212,8 @@ describe('connecting an input', () => {
     )
 
     expect(share.input).toEqual([
-      {
-        id: '',
-      },
-      {
-        id: 'distance',
-      },
+      '',
+      'distance',
     ])
   })
 
@@ -249,7 +233,7 @@ describe('connecting an input', () => {
       '',
     )
 
-    expect(block.input.map((input) => input.id)).toEqual([
+    expect(block.input).toEqual([
       '',
       'b',
       'c',
@@ -264,60 +248,48 @@ describe('connecting an input', () => {
     expect(block.input).toEqual([])
   })
 
-  it("given a loop's spare row, when connected, then a loop input named after its source is added, numbered when the name is taken inside", () => {
-    const block = savings()
-
-    connectInput(block, spare, 'other.tax')
-    connectInput(block, spare, 'other.interest')
-    connectInput(block, spare, 'month')
-
-    expect(loopOf(block).inputs).toEqual([
-      {
-        id: {
-          id: 'tax',
-        },
-        unitLabel: '',
-        source: {
-          id: 'other.tax',
-        },
-      },
-      {
-        id: {
-          id: 'interest2',
-        },
-        unitLabel: '',
-        source: {
-          id: 'other.interest',
-        },
-      },
-      {
-        id: {
-          id: 'month2',
-        },
-        unitLabel: '',
-        source: {
-          id: 'month',
-        },
-      },
-    ])
-  })
-
-  it('given a loop input, when disconnected, then it goes, and a block inside reading its name reads it from the host again', () => {
-    const definition = savingsDefinition()
-    const block = definition.nodes[0]
-    const loop = loopOf(block)
-    connectInput(block, spare, 'rate')
+  it('given a variable change, when the row of a variable it sets is connected, then the variable takes that source; disconnected, the change no longer sets it', () => {
+    const block = changeVariable('carry', 'nextBalance', {
+      'savings.balance': '',
+      'savings.month': 'nextMonth',
+    })
 
     connectInput(
       block,
       {
-        kind: 'loopInput',
+        kind: 'change',
+        variable: 'savings.balance',
+      },
+      'nextBalance',
+    )
+    connectInput(
+      block,
+      {
+        kind: 'change',
+        variable: 'savings.month',
+      },
+      '',
+    )
+
+    expect(changesOf(block)).toEqual({
+      'savings.balance': 'nextBalance',
+    })
+  })
+
+  it('given the input a variable change passes on, when disconnected, then its place stays, waiting for a source', () => {
+    const block = changeVariable('carry', 'nextBalance', {})
+
+    connectInput(
+      block,
+      {
+        kind: 'input',
         index: 0,
       },
       '',
     )
 
-    expect(loop.inputs).toEqual([])
-    expect(scopeOf(definition, []).runInputs).toContain('rate')
+    expect(block.input).toEqual([
+      '',
+    ])
   })
 })

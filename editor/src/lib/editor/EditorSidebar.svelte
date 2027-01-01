@@ -1,14 +1,15 @@
 <script lang="ts">
 import type { Snippet } from 'svelte'
 
-// The sidebar right of the canvas, as tall as it: its sections scroll inside.
+// The sidebar right of the canvas, as tall as it: its sections scroll inside. The bar above the
+// canvas draws the line over both.
 type Props = {
   children: Snippet
 }
 let { children }: Props = $props()
 </script>
 
-<aside class="sidebar" aria-label="Inputs and blocks">
+<aside class="sidebar" aria-label="Zoom, export, inputs and blocks">
   <div class="body">
     {@render children()}
   </div>
@@ -21,7 +22,6 @@ let { children }: Props = $props()
     flex: none;
     flex-direction: column;
     width: 300px;
-    border-block: 1px solid var(--border);
     border-left: 1px solid var(--border);
     background: var(--bg);
   }

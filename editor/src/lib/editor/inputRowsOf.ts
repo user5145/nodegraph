@@ -12,21 +12,17 @@ export type InputPlace =
       kind: 'axis'
       index: number
     }
-  | {
-      kind: 'loopInput'
-      index: number
-    }
-  /** A part of a loop's range, read from around the loop when it starts. */
+  /** A part of a search loop's range, read from around the loop when it starts. */
   | {
       kind: 'range'
       part: RangePart
     }
-  /** Where a repeat loop's variable starts, read from around the loop. */
+  /** What a variable change sets the variable [variable] to. */
   | {
-      kind: 'variableStart'
-      index: number
+      kind: 'change'
+      variable: string
     }
-  /** The spare row below a lambda's or a loop's inputs: connecting it adds an input. */
+  /** The spare row below a lambda's inputs, or a sum's, a product's or a division's: connecting it adds an input. */
   | {
       kind: 'spare'
     }
@@ -45,9 +41,11 @@ const THRESHOLD_LABELS = [
 ]
 
 /**
- * The input rows a block card shows, top to bottom: the rows pipes arrive at. A loop starts with
- * its range's start, end and interval, then a repeat loop's variables' starts. A lambda and a loop
- * end with a spare row, never stored, so there is always a free port to connect a new input to.
+ * The input rows a block card shows, top to bottom: the rows pipes arrive at. A search loop over a
+ * range has its start, end and interval; a repeat loop has none, as its blocks read what they need
+ * around it by name. A variable change has the input it passes on, then a row per variable it sets.
+ * A lambda, a sum, a product and a division end with a spare row, never stored, so there is always
+ * a free port to connect a new input to.
  */
 export function inputRowsOf(block: AlgorithmBlock): InputRow[] {
   const kind = block.type
@@ -57,7 +55,7 @@ export function inputRowsOf(block: AlgorithmBlock): InputRow[] {
     case 'Threshold':
       return THRESHOLD_LABELS.map((label, index) => ({
         label,
-        id: block.input[index]?.id ?? '',
+        id: block.input[index] ?? '',
         place: {
           kind: 'input',
           index,
@@ -67,12 +65,12 @@ export function inputRowsOf(block: AlgorithmBlock): InputRow[] {
       return divisionRowsOf(block)
     case 'Sum':
     case 'Multiply':
-    case 'Lambda':
+    case 'HostDynamicBlock':
       return [
         ...block.input.map(
           (input, index): InputRow => ({
             label: `in ${index + 1}`,
-            id: input.id,
+            id: input,
             place: {
               kind: 'input',
               index,
@@ -83,12 +81,12 @@ export function inputRowsOf(block: AlgorithmBlock): InputRow[] {
       ]
     case 'Axes':
       return kind.axes.flatMap((axis, index) =>
-        axis.nameId.id === kind.outputAxis.id
+        axis.nameId === kind.outputAxis
           ? []
           : [
               {
-                label: axis.nameId.id,
-                id: axis.inputId?.id ?? '',
+                label: axis.nameId,
+                id: axis.inputId ?? '',
                 place: {
                   kind: 'axis',
                   index,
@@ -96,44 +94,41 @@ export function inputRowsOf(block: AlgorithmBlock): InputRow[] {
               },
             ],
       )
-    case 'RepeatLoop':
-    case 'SearchLoop':
+    case 'ChangeVariable':
       return [
-        ...rangeRowsOf(block),
-        ...(kind.kind === 'RepeatLoop'
-          ? kind.variables.map(
-              (variable, index): InputRow => ({
-                label: `${variable.name.id} start`,
-                id: variable.start.id,
-                place: {
-                  kind: 'variableStart',
-                  index,
-                },
-              }),
-            )
-          : []),
-        ...kind.inputs.map(
-          (input, index): InputRow => ({
-            label: input.id.id,
-            id: input.source?.id ?? '',
+        {
+          label: 'passes on',
+          id: block.input[0] ?? '',
+          place: {
+            kind: 'input',
+            index: 0,
+          },
+        },
+        ...Object.entries(kind.variables).map(
+          ([variable, source]): InputRow => ({
+            label: variable,
+            id: source,
             place: {
-              kind: 'loopInput',
-              index,
+              kind: 'change',
+              variable,
             },
           }),
         ),
-        spareRow('new input'),
       ]
+    case 'RepeatLoop':
+      return []
+    case 'SearchLoop':
+      return rangeRowsOf(block)
   }
 }
 
-// A loop's range reads its start, end and interval around the loop: `month from`, `month to`, `month every`.
+// A search's range reads its start, end and interval around the loop: `candidate from`, `candidate to`, `candidate every`.
 function rangeRowsOf(block: AlgorithmBlock): InputRow[] {
   const range = loopRangeOf(block.type)
   if (range === undefined) return []
   return RANGE_PARTS.map((part) => ({
-    label: `${range.id.id} ${RANGE_WORDS[part]}`,
-    id: range[part].id,
+    label: `candidate ${RANGE_WORDS[part]}`,
+    id: range[part],
     place: {
       kind: 'range',
       part,
@@ -147,7 +142,7 @@ function divisionRowsOf(block: AlgorithmBlock): InputRow[] {
   return [
     {
       label: 'dividend',
-      id: block.input[0]?.id ?? '',
+      id: block.input[0] ?? '',
       place: {
         kind: 'input',
         index: 0,
@@ -156,7 +151,7 @@ function divisionRowsOf(block: AlgorithmBlock): InputRow[] {
     ...divisors.map(
       (input, index): InputRow => ({
         label: `divisor ${index + 1}`,
-        id: input.id,
+        id: input,
         place: {
           kind: 'input',
           index: index + 1,

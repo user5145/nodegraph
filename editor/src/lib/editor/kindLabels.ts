@@ -7,8 +7,9 @@ export const KIND_LABELS: Record<BlockKind['kind'], string> = {
   Multiply: 'Multiply',
   Divide: 'Divide',
   Threshold: 'Threshold',
-  Lambda: 'Lambda',
+  HostDynamicBlock: 'Lambda',
   Axes: 'Table',
   RepeatLoop: 'Repeat loop',
   SearchLoop: 'Search loop',
+  ChangeVariable: 'Change variables',
 }

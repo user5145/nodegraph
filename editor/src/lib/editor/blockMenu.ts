@@ -47,7 +47,7 @@ export const BLOCK_MENU: BlockMenuGroup[] = [
     name: 'Host code',
     items: [
       {
-        kind: 'Lambda',
+        kind: 'HostDynamicBlock',
         label: 'Lambda',
         description: "Runs the host's code of the same name",
       },
@@ -59,12 +59,18 @@ export const BLOCK_MENU: BlockMenuGroup[] = [
       {
         kind: 'RepeatLoop',
         label: 'Repeat loop',
-        description: 'Runs the blocks inside once per value of a range',
+        description: 'Runs the blocks inside until a stop rule holds, carrying its variables',
       },
       {
         kind: 'SearchLoop',
         label: 'Search loop',
         description: 'Tries candidates through the blocks inside and keeps the best',
+      },
+      {
+        kind: 'ChangeVariable',
+        label: 'Change variables',
+        description:
+          'Sets variables for the blocks after it, such as the next run of a repeat loop',
       },
     ],
   },

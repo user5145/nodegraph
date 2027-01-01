@@ -1,16 +1,13 @@
 import type { AlgorithmBlock, AlgorithmDefinition } from '$lib/editor/algorithmDefinition'
 
-const id = (value: string) => ({
-  id: value,
-})
-
 export const lambda = (name: string, inputs: string[], x = 0, y = 0): AlgorithmBlock => ({
-  name: id(name),
+  name: name,
   type: {
-    kind: 'Lambda',
-    lambdaId: id(name),
+    kind: 'HostDynamicBlock',
+    expectedInputs: [],
+    mockWasm: '',
   },
-  input: inputs.map(id),
+  input: inputs,
   uiPosX: x,
   uiPosY: y,
   minWidth: 0,
@@ -18,13 +15,13 @@ export const lambda = (name: string, inputs: string[], x = 0, y = 0): AlgorithmB
 })
 
 export const threshold = (name: string, inputs: string[], x = 0, y = 0): AlgorithmBlock => ({
-  name: id(name),
+  name: name,
   type: {
     kind: 'Threshold',
     value: 75,
     unitLabel: '%',
   },
-  input: inputs.map(id),
+  input: inputs,
   uiPosX: x,
   uiPosY: y,
   minWidth: 0,
@@ -34,12 +31,12 @@ export const threshold = (name: string, inputs: string[], x = 0, y = 0): Algorit
 const arithmetic =
   (kind: 'Sum' | 'Multiply' | 'Divide') =>
   (name: string, inputs: string[], x = 0, y = 0): AlgorithmBlock => ({
-    name: id(name),
+    name: name,
     type: {
       kind,
       unitLabel: '',
     },
-    input: inputs.map(id),
+    input: inputs,
     uiPosX: x,
     uiPosY: y,
     minWidth: 0,
@@ -52,7 +49,7 @@ export const quotient = arithmetic('Divide')
 
 /** A constant, as the editor adds one: no place or size of its own. */
 export const constant = (name: string, value: number, unitLabel = ''): AlgorithmBlock => ({
-  name: id(name),
+  name: name,
   type: {
     kind: 'Constant',
     value,
@@ -65,31 +62,56 @@ export const constant = (name: string, value: number, unitLabel = ''): Algorithm
   minHeight: 0,
 })
 
-/** A cut-down savings plan: one repeat loop over months, carrying balance, with a lambda, a threshold and a table inside. */
+/** A variable change passing [input] on and setting [variables] for the blocks after it. */
+export const changeVariable = (
+  name: string,
+  input: string,
+  variables: Record<string, string>,
+  x = 0,
+  y = 0,
+): AlgorithmBlock => ({
+  name: name,
+  type: {
+    kind: 'ChangeVariable',
+    variables,
+  },
+  input: [
+    input,
+  ],
+  uiPosX: x,
+  uiPosY: y,
+  minWidth: 0,
+  minHeight: 0,
+})
+
+/**
+ * A cut-down savings plan: one repeat loop carrying balance and month until the balance reaches a
+ * goal, with a lambda, a threshold, a table and a variable change inside.
+ */
 export const savingsDefinition = (): AlgorithmDefinition => ({
   name: 'savings-plan',
-  version: '1',
   nodes: [
     {
-      name: id('savings'),
+      name: 'savings',
       type: {
         kind: 'RepeatLoop',
-        range: {
-          id: id('month'),
-          unitLabel: 'mo',
-          start: id('savingsStart'),
-          end: id('savingsEnd'),
-          interval: id('savingsStep'),
+        variables: {
+          balance: {
+            kind: 'NumberValue',
+            value: 0,
+          },
+          month: {
+            kind: 'NumberValue',
+            value: 1,
+          },
         },
-        inputs: [],
-        variables: [
+        breakWhen: [
           {
-            name: id('balance'),
-            start: id('deposit'),
-            update: id('nextBalance'),
+            condition: 'AtLeast',
+            inputId: 'carry',
+            comparedTo: 'goal',
           },
         ],
-        breakWhen: [],
         nodes: [
           lambda(
             'interest',
@@ -111,29 +133,29 @@ export const savingsDefinition = (): AlgorithmDefinition => ({
             20,
           ),
           {
-            name: id('fee'),
+            name: 'fee',
             type: {
               kind: 'Axes',
               axes: [
                 {
-                  nameId: id('months'),
-                  inputId: id('month'),
+                  nameId: 'months',
+                  inputId: 'savings.month',
                   clampMaxValue: null,
                   clampMinValue: null,
                   unitLabel: 'mo',
                 },
                 {
-                  nameId: id('factor'),
+                  nameId: 'factor',
                   inputId: null,
                   clampMaxValue: null,
                   clampMinValue: null,
                   unitLabel: '×',
                 },
               ],
-              outputAxis: id('factor'),
+              outputAxis: 'factor',
               points: [],
-              interpolation: 'STEP',
-              outOfRange: 'OFF',
+              interpolation: 'Step',
+              outOfRange: 'Off',
             },
             input: [],
             uiPosX: 20,
@@ -151,11 +173,32 @@ export const savingsDefinition = (): AlgorithmDefinition => ({
             560,
             20,
           ),
+          sum(
+            'nextMonth',
+            [
+              'savings.month',
+              'oneMonth',
+            ],
+            300,
+            200,
+          ),
+          changeVariable(
+            'carry',
+            'nextBalance',
+            {
+              'savings.balance': 'nextBalance',
+              'savings.month': 'nextMonth',
+            },
+            840,
+            20,
+          ),
+          constant('oneMonth', 1, 'mo'),
+          constant('goal', 10000),
         ],
         outputs: [
           {
-            name: id('nextBalance'),
-            from: id('nextBalance'),
+            name: 'nextBalance',
+            from: 'carry',
           },
         ],
       },
@@ -173,8 +216,5 @@ export const savingsDefinition = (): AlgorithmDefinition => ({
       20,
       1000,
     ),
-    constant('savingsStart', 1, 'mo'),
-    constant('savingsEnd', 360, 'mo'),
-    constant('savingsStep', 1, 'mo'),
   ],
 })

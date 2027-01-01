@@ -1,14 +1,7 @@
 import type { BlockKind, LoopOutput } from '$lib/editor/algorithmDefinition'
 
-/** Where an inner-edge port's id lives in the loop. A new-variable or new-output port adds one when a pipe lands. */
+/** Where an inner-edge port's id lives in the loop. A new-stop-rule or new-output port adds one when a pipe lands. */
 export type EdgePlace =
-  | {
-      kind: 'variable'
-      index: number
-    }
-  | {
-      kind: 'newVariable'
-    }
   | {
       kind: 'stopRule'
       index: number
@@ -17,7 +10,7 @@ export type EdgePlace =
       kind: 'newStopRule'
     }
   | {
-      kind: 'score'
+      kind: 'bestOutput'
     }
   | {
       kind: 'output'
@@ -45,28 +38,18 @@ export type EdgeRow =
     }
 
 /**
- * The rows on the inner edge of a loop's canvas, top to bottom, one row each: what each variable is
- * updated from after a run and the rules that stop the loop after a run, each with a port to add one
- * (repeat loop), or the score (search loop), then the outputs and a port to add one. These read
- * blocks inside the loop, so they take pipes; a stop rule may read the loop's variables too, picked
- * on a row of its own under the port that adds one.
+ * The rows on the inner edge of a loop's canvas, top to bottom, one row each: the rules that stop
+ * the loop after a run, with a port to add one (repeat loop), or the output whose best value wins
+ * (search loop), then the outputs and a port to add one. These read blocks inside the loop, so
+ * they take pipes; a stop rule may read the loop's variables too, picked on a row of its own under
+ * the port that adds one.
  */
 export function edgeRowsOf(loop: BlockKind): EdgeRow[] {
   if (loop.kind === 'RepeatLoop')
     return [
-      heading('Variables after each run'),
-      ...loop.variables.map((variable, index) =>
-        port(variable.name.id, variable.update.id, {
-          kind: 'variable',
-          index,
-        }),
-      ),
-      port('new variable', '', {
-        kind: 'newVariable',
-      }),
       heading('Stop when, after a run'),
       ...loop.breakWhen.map((rule, index) =>
-        port(`stop rule ${index + 1}`, rule.inputId.id, {
+        port(`stop rule ${index + 1}`, rule.inputId, {
           kind: 'stopRule',
           index,
         }),
@@ -74,7 +57,7 @@ export function edgeRowsOf(loop: BlockKind): EdgeRow[] {
       port('new stop rule', '', {
         kind: 'newStopRule',
       }),
-      ...(loop.variables.length > 0
+      ...(Object.keys(loop.variables).length > 0
         ? [
             {
               kind: 'variablePicker',
@@ -86,8 +69,8 @@ export function edgeRowsOf(loop: BlockKind): EdgeRow[] {
   if (loop.kind === 'SearchLoop')
     return [
       heading('Best candidate by'),
-      port('score', loop.score.id, {
-        kind: 'score',
+      port('best output', loop.bestOutput, {
+        kind: 'bestOutput',
       }),
       ...outputRows(loop.outputs),
     ]
@@ -98,7 +81,7 @@ function outputRows(outputs: LoopOutput[]): EdgeRow[] {
   return [
     heading('Outputs'),
     ...outputs.map((output, index) =>
-      port(output.name.id, output.from.id, {
+      port(output.name, output.from, {
         kind: 'output',
         index,
       }),

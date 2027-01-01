@@ -3,7 +3,7 @@ import type { Snippet } from 'svelte'
 import Popover from '$lib/ui/Popover.svelte'
 
 // The popup that renames something a card shows, and sets its unit when it has one: the constant of
-// an input row, or a loop's input, variable or output. A name is checked as it is typed and taken
+// an input row, or a loop's variable or output. A name is checked as it is typed and taken
 // on change or Enter. [fields] go between the name and the unit, [children] at the end.
 type Props = {
   open?: boolean

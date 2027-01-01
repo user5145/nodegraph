@@ -6,14 +6,17 @@ export type NewBlockKind =
   | 'Sum'
   | 'Multiply'
   | 'Divide'
-  | 'Lambda'
+  | 'HostDynamicBlock'
   | 'RepeatLoop'
   | 'SearchLoop'
+  | 'ChangeVariable'
 
-// Inputs that keep their place connected or not: a threshold's three, a division's dividend.
+// Inputs that keep their place connected or not: a threshold's three, a division's dividend, the
+// input a variable change passes on.
 const FIXED_PLACES: Partial<Record<NewBlockKind, number>> = {
   Threshold: 3,
   Divide: 1,
+  ChangeVariable: 1,
 }
 
 /**
@@ -22,17 +25,13 @@ const FIXED_PLACES: Partial<Record<NewBlockKind, number>> = {
  */
 export function newBlock(kind: NewBlockKind, name: string, x: number, y: number): AlgorithmBlock {
   return {
-    name: {
-      id: name,
-    },
-    type: kindOf(kind, name),
+    name,
+    type: kindOf(kind),
     input: Array.from(
       {
         length: FIXED_PLACES[kind] ?? 0,
       },
-      () => ({
-        id: '',
-      }),
+      () => '',
     ),
     uiPosX: x,
     uiPosY: y,
@@ -42,7 +41,7 @@ export function newBlock(kind: NewBlockKind, name: string, x: number, y: number)
   }
 }
 
-function kindOf(kind: NewBlockKind, name: string): AlgorithmBlock['type'] {
+function kindOf(kind: NewBlockKind): AlgorithmBlock['type'] {
   switch (kind) {
     case 'Threshold':
       return {
@@ -57,20 +56,17 @@ function kindOf(kind: NewBlockKind, name: string): AlgorithmBlock['type'] {
         kind,
         unitLabel: '',
       }
-    case 'Lambda':
-      // The host must pass a lambda under this id, named after the block.
+    case 'HostDynamicBlock':
+      // The host must pass a lambda under the block's name. No mock Wasm yet.
       return {
-        kind: 'Lambda',
-        lambdaId: {
-          id: name,
-        },
+        kind: 'HostDynamicBlock',
+        expectedInputs: [],
+        mockWasm: '',
       }
     case 'RepeatLoop':
       return {
         kind: 'RepeatLoop',
-        range: rangeOf('run'),
-        inputs: [],
-        variables: [],
+        variables: {},
         breakWhen: [],
         nodes: [],
         outputs: [],
@@ -78,52 +74,50 @@ function kindOf(kind: NewBlockKind, name: string): AlgorithmBlock['type'] {
     case 'SearchLoop':
       return {
         kind: 'SearchLoop',
-        compareBy: 'HIGHER_WINS',
-        score: {
-          id: '',
-        },
-        inputs: [],
+        compareBy: 'HigherWins',
+        bestOutput: '',
+        // Unconnected here: adding the loop to a canvas wires each part to a constant there, 1 to 10
+        // every 1, each changed on its row of the loop's card (wireRangeConstants).
         candidates: {
           kind: 'Ranged',
-          range: rangeOf('value'),
+          start: '',
+          end: '',
+          interval: '',
         },
         nodes: [],
         outputs: [],
+      }
+    case 'ChangeVariable':
+      return {
+        kind: 'ChangeVariable',
+        variables: {},
       }
     case 'Axes':
       return {
         kind: 'Axes',
         axes: [
           {
-            nameId: {
-              id: 'x',
-            },
-            inputId: {
-              id: '',
-            },
+            nameId: 'x',
+            inputId: '',
             clampMinValue: null,
             clampMaxValue: null,
             unitLabel: '',
           },
           {
-            nameId: {
-              id: 'y',
-            },
+            nameId: 'y',
             inputId: null,
             clampMinValue: null,
             clampMaxValue: null,
             unitLabel: '',
           },
         ],
-        outputAxis: {
-          id: 'y',
-        },
+        outputAxis: 'y',
         points: [
           pointOf(0, 0),
           pointOf(1, 1),
         ],
-        interpolation: 'LINEAR',
-        outOfRange: 'OFF',
+        interpolation: 'Linear',
+        outOfRange: 'Off',
       }
   }
 }
@@ -133,36 +127,12 @@ function pointOf(x: number, y: number) {
     coord: [
       {
         value: x,
-        axisId: {
-          id: 'x',
-        },
+        axisId: 'x',
       },
       {
         value: y,
-        axisId: {
-          id: 'y',
-        },
+        axisId: 'y',
       },
     ],
-  }
-}
-
-// Unconnected here: adding the loop to a canvas wires each part to a constant there, 1 to 10 every 1,
-// each changed on its row of the loop's card (wireRangeConstants).
-function rangeOf(id: string) {
-  return {
-    id: {
-      id,
-    },
-    unitLabel: '',
-    start: {
-      id: '',
-    },
-    end: {
-      id: '',
-    },
-    interval: {
-      id: '',
-    },
   }
 }

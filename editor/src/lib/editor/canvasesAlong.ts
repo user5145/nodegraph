@@ -19,7 +19,7 @@ export function canvasesAlong(nodes: AlgorithmBlock[], path: string[]): CanvasLe
     },
   ]
   for (const name of path) {
-    const loop = levels[levels.length - 1].nodes.find((node) => node.name.id === name)
+    const loop = levels[levels.length - 1].nodes.find((node) => node.name === name)
     if (loop === undefined || !isLoop(loop.type)) break
     levels.push({
       nodes: loop.type.nodes,

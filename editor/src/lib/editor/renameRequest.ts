@@ -1,6 +1,6 @@
 /**
  * A rename asked for in the editor, carried up to the page that owns the definition: a block on the
- * canvas at [path], or an output, variable or input of the loop [loop] there.
+ * canvas at [path], or an output or a variable of the loop [loop] there.
  */
 export type RenameRequest =
   | {
@@ -10,7 +10,7 @@ export type RenameRequest =
       to: string
     }
   | {
-      what: 'output' | 'variable' | 'input'
+      what: 'output' | 'variable'
       path: string[]
       loop: string
       from: string

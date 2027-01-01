@@ -58,9 +58,11 @@ const focusOnMount = (element: HTMLInputElement) => element.focus()
     gap: 0.75rem;
     align-items: center;
   }
+  /* Takes what the buttons leave of the row, so they stay beside it in a popup. */
   input {
+    flex: 1 1 12rem;
+    min-width: 0;
     min-height: 44px;
-    min-width: min(320px, 100%);
     padding: 0 0.75rem;
     border: 1px solid var(--border);
     border-radius: 8px;

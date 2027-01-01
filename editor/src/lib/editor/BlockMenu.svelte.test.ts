@@ -66,6 +66,7 @@ describe('block menu', () => {
       'Add Lambda',
       'Add Repeat loop',
       'Add Search loop',
+      'Add Change variables',
     ])
     expect(
       [

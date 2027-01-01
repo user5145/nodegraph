@@ -28,7 +28,7 @@ const arithmetic = $derived(
       <span>Unit</span>
       <input
         value={arithmetic.unitLabel}
-        aria-label="{block.name.id} unit"
+        aria-label="{block.name} unit"
         onchange={(event) => (arithmetic.unitLabel = event.currentTarget.value)}
       />
     </label>

@@ -13,7 +13,9 @@ import { dropUnreadConstants } from '$lib/editor/dropUnreadConstants'
 import DefinitionExportDialog from '$lib/editor/DefinitionExportDialog.svelte'
 import EditorSidebar from '$lib/editor/EditorSidebar.svelte'
 import InputList from '$lib/editor/InputList.svelte'
+import LoadFromUrlDialog from '$lib/editor/LoadFromUrlDialog.svelte'
 import NewAlgorithmForm from '$lib/editor/NewAlgorithmForm.svelte'
+import ZoomControl from '$lib/editor/ZoomControl.svelte'
 import { inputEntriesOf } from '$lib/editor/inputEntriesOf'
 import { inputNameProblem } from '$lib/editor/inputNameProblem'
 import { inputReaders } from '$lib/editor/inputReaders'
@@ -24,33 +26,41 @@ import { movedBlockKey } from '$lib/editor/movedBlockKey'
 import type { NewBlockKind } from '$lib/editor/newBlock'
 import { renameBlock } from '$lib/editor/renameBlock'
 import { renameLoopOutput } from '$lib/editor/renameLoopOutput'
-import { renameLoopInput } from '$lib/editor/renameLoopInput'
 import { renameLoopVariable } from '$lib/editor/renameLoopVariable'
 import type { RenameRequest } from '$lib/editor/renameRequest'
 import { revealBlock } from '$lib/editor/revealBlock'
+import { sampleDefinition } from '$lib/editor/sampleDefinition'
 import { scopeOf } from '$lib/editor/scopeOf'
 import { startNaming } from '$lib/editor/startNaming'
 import { log } from '$lib/log'
-import { type JsonRead, readJson } from '$lib/readJson'
+import { readJson } from '$lib/readJson'
 import Button from '$lib/ui/Button.svelte'
+import Dialog from '$lib/ui/Dialog.svelte'
 import { writeJson } from '$lib/writeJson'
 
-// The editor: start a new algorithm, import an exported file, or load one from a URL, then change
-// its blocks and export the result. Nothing is ever sent anywhere.
+// The editor: it opens on a sample algorithm. Starting a new one, importing an exported file or
+// loading one from a URL replaces whatever is open, changed or not; then its blocks are changed and
+// the result exported. Nothing is ever sent anywhere.
 
 const SCOPE = 'editor'
 /** Far above any algorithm's export, which runs to tens of kilobytes; keeps a wrong pick from stalling the tab. */
 const IMPORT_LIMIT = 5 * 1024 * 1024
 
-let definition = $state<AlgorithmDefinition | null>(null)
+const sample = sampleDefinition()
+let definition = $state<AlgorithmDefinition>(sample)
 /** The JSON the definition was opened as, so changes show against it; '' for a new algorithm. */
-let loadedJson = $state('')
+let loadedJson = $state(writeJson(sample, AlgorithmDefinition))
 /** The URL typed or pasted to load a definition from. */
 let schemaUrl = $state('')
-let status = $state('')
+/** The popup asking for that URL is open. */
+let loadOpen = $state(false)
+/** Why the last load from a URL failed, shown in its popup. */
+let loadProblem = $state('')
+let status = $state('Start from this sample, or use New algorithm, Import JSON or Load from URL.')
 let busy = $state(false)
 let exportOpen = $state(false)
 let zoom = $state(1)
+let canvasViewport = $state<ReturnType<typeof CanvasViewport>>()
 /** The block key of the loop picked to take new blocks; null for the top level. */
 let selectedLoop = $state<string | null>(null)
 /**
@@ -58,36 +68,31 @@ let selectedLoop = $state<string | null>(null)
  * whose last reader goes stays listed until it is removed or the page reloads; an export holds
  * only the blocks.
  */
-let keptInputs = $state<string[]>([])
+let keptInputs = $state<string[]>(scopeOf(sample, []).runInputs)
 /** The input whose readers are outlined. */
 let highlightedInput = $state<string | null>(null)
-/** The form naming a new algorithm is open. */
+/** The popup naming a new algorithm is open. */
 let creating = $state(false)
 let importPicker: HTMLInputElement
 
-const dirty = $derived(
-  definition !== null && writeJson(definition, AlgorithmDefinition) !== loadedJson,
-)
-const loops = $derived(definition === null ? [] : loopTargets(definition.nodes))
+const dirty = $derived(writeJson(definition, AlgorithmDefinition) !== loadedJson)
+const loops = $derived(loopTargets(definition.nodes))
 // A deleted loop stops being the target by itself; new blocks then go to the top level.
 const target = $derived(loops.some((loop) => loop.key === selectedLoop) ? selectedLoop : null)
-const readers = $derived(
-  definition === null ? new Map<string, string[]>() : inputReaders(definition.nodes),
-)
-const inputs = $derived(definition === null ? null : scopeOf(definition, [], keptInputs))
-const variables = $derived(definition === null ? [] : loopVariablesOf(definition.nodes))
+const readers = $derived(inputReaders(definition.nodes))
+const inputs = $derived(scopeOf(definition, [], keptInputs))
+const variables = $derived(loopVariablesOf(definition.nodes))
+const box = $derived(canvasBox(definition.nodes, null))
 const highlighted = $derived(
   new Set(highlightedInput === null ? [] : (readers.get(highlightedInput) ?? [])),
 )
 
 // Done here, where the definition is owned: a rename rewires blocks on every canvas up the path.
 function rename(request: RenameRequest) {
-  if (definition === null) return
   const { path, from, to } = request
   if (request.what === 'output') renameLoopOutput(definition.nodes, path, request.loop, from, to)
   else if (request.what === 'variable')
     renameLoopVariable(definition.nodes, path, request.loop, from, to)
-  else if (request.what === 'input') renameLoopInput(definition.nodes, path, request.loop, from, to)
   else {
     renameBlock(definition.nodes, path, from, to)
     if (selectedLoop !== null)
@@ -98,7 +103,6 @@ function rename(request: RenameRequest) {
 
 // A loop's block key is its inner canvas's path, joined by '/', which no name contains.
 async function add(kind: NewBlockKind) {
-  if (definition === null) return
   const key = addBlock(definition, target === null ? [] : target.split('/'), kind, keptInputs)
   if (key === '') return
   log.info(SCOPE, `added ${kind} block ${key}`)
@@ -129,7 +133,6 @@ function createNew(name: string) {
   open(
     {
       name,
-      version: '1',
       nodes: [],
     },
     '',
@@ -144,43 +147,41 @@ async function importFile(event: Event) {
   const file = picker.files?.[0]
   picker.value = ''
   if (file === undefined) return
-  if (file.size > IMPORT_LIMIT) return refuse('That file is not an exported algorithm.')
-  openRead(
-    readJson(await file.text(), AlgorithmDefinition),
-    'imported',
-    'That file is not an exported algorithm.',
-  )
-}
-
-function submitUrl(event: SubmitEvent) {
-  event.preventDefault()
-  const read = definitionUrlOf(schemaUrl, location.href)
-  if (!read.ok) {
-    status = 'Enter an http or https URL.'
-    log.warn(SCOPE, 'refused a URL that is not http or https')
-    return
-  }
-  run(() => loadFrom(read.url))
-}
-
-async function loadFrom(url: URL) {
-  openRead(
-    await HTTP.get(url, AlgorithmDefinition),
-    'loaded',
-    'That URL did not send an exported algorithm.',
-  )
-}
-
-function openRead(
-  read: JsonRead<AlgorithmDefinition>,
-  how: 'imported' | 'loaded',
-  refusal: string,
-) {
+  const refusal = 'That file is not an exported algorithm.'
+  if (file.size > IMPORT_LIMIT) return refuse(refusal)
+  const read = readJson(await file.text(), AlgorithmDefinition)
   if (!read.ok) return refuse(refusal)
-  const opened = read.value
+  openRead(read.value, 'imported')
+}
+
+function openLoadDialog() {
+  loadProblem = ''
+  loadOpen = true
+}
+
+// The popup stays open until a load works, saying why the last try didn't.
+async function loadTypedUrl() {
+  const typed = definitionUrlOf(schemaUrl, location.href)
+  if (!typed.ok) return refuseUrl('Enter an http or https URL.')
+  busy = true
+  try {
+    const answer = await HTTP.get(typed.url, AlgorithmDefinition)
+    if (!answer.ok) return refuseUrl('That URL did not send an exported algorithm.')
+    openRead(answer.value, 'loaded')
+    loadOpen = false
+  } catch (e) {
+    loadProblem =
+      'Could not load from that URL: check it, and that its server lets this page read it (CORS).'
+    log.error(SCOPE, 'loading from a URL failed', e)
+  } finally {
+    busy = false
+  }
+}
+
+function openRead(opened: AlgorithmDefinition, how: 'imported' | 'loaded') {
   open(opened, writeJson(opened, AlgorithmDefinition))
-  status = `${how === 'imported' ? 'Imported' : 'Loaded'} ${opened.name} version ${opened.version}.`
-  log.info(SCOPE, `${how} ${opened.name} version ${opened.version}`)
+  status = `${how === 'imported' ? 'Imported' : 'Loaded'} ${opened.name}.`
+  log.info(SCOPE, `${how} ${opened.name}`)
 }
 
 function refuse(message: string) {
@@ -188,7 +189,13 @@ function refuse(message: string) {
   log.warn(SCOPE, `refused a definition: ${message}`)
 }
 
-// The editor starts afresh on [next]; [loaded] is the JSON it was opened as, so changes show against it.
+function refuseUrl(message: string) {
+  loadProblem = message
+  log.warn(SCOPE, `refused a definition from a URL: ${message}`)
+}
+
+// The editor starts afresh on [next], dropping what was open; [loaded] is the JSON it was opened as,
+// so changes show against it.
 function open(next: AlgorithmDefinition, loaded: string) {
   selectedLoop = null
   keptInputs = scopeOf(next, []).runInputs
@@ -197,36 +204,14 @@ function open(next: AlgorithmDefinition, loaded: string) {
   loadedJson = loaded
 }
 
-// Back to the definition as it was opened; a new algorithm has nothing to go back to, so it closes.
-function discard() {
-  if (loadedJson === '') {
-    definition = null
-    status = ''
-    return
-  }
-  const read = readJson(loadedJson, AlgorithmDefinition)
-  if (read.ok) open(read.value, loadedJson)
-  status = ''
-}
-
-async function run(action: () => Promise<void>) {
-  busy = true
-  try {
-    await action()
-  } catch (e) {
-    status =
-      'Could not load from that URL: check it, and that its server lets this page read it (CORS).'
-    log.error(SCOPE, 'loading from a URL failed', e)
-  } finally {
-    busy = false
-  }
-}
-
 // The definition as it leaves the editor. A constant no row reads is left out: only rows hold
 // constants.
 function exportJson(current: AlgorithmDefinition): string {
   const exported = $state.snapshot(current)
   dropUnreadConstants(exported.nodes, null)
+  exported.generatedAt = Temporal.Now.instant().toString({
+    smallestUnit: 'second',
+  })
   return writeJson(exported, AlgorithmDefinition)
 }
 </script>
@@ -242,185 +227,138 @@ function exportJson(current: AlgorithmDefinition): string {
 />
 
 <main class="editor">
-  <div class="column">
-    <header>
-      <h1>nodegraph</h1>
-      <div class="pick">
-        <Button type="button" variant="secondary" disabled={busy || dirty || creating} onclick={() => (creating = true)}>
-          New algorithm
-        </Button>
-        <Button type="button" variant="secondary" disabled={busy || dirty} onclick={() => importPicker.click()}>
-          Import JSON
-        </Button>
-        <input bind:this={importPicker} type="file" accept="application/json,.json" hidden onchange={importFile} />
-        <form class="load" novalidate onsubmit={submitUrl}>
-          <div>
-            <label for="schema-url">Schema URL</label>
-            <input
-              id="schema-url"
-              type="url"
-              bind:value={schemaUrl}
-              placeholder="https://"
-              spellcheck="false"
-              autocomplete="url"
-            />
-          </div>
-          <Button type="submit" variant="secondary" disabled={busy || dirty || schemaUrl.trim() === ''}>Load</Button>
-        </form>
-        {#if dirty}
-          <Button type="button" variant="secondary" disabled={busy} onclick={discard}>Discard changes</Button>
-        {/if}
-      </div>
-      {#if creating}
-        <NewAlgorithmForm oncreate={createNew} oncancel={() => (creating = false)} />
-      {/if}
-      <p class="status" role="status" aria-live="polite">{status}</p>
-    </header>
+  <header class="topbar">
+    <h1>nodegraph</h1>
+    <Button type="button" variant="secondary" disabled={busy} onclick={() => (creating = true)}>
+      New algorithm
+    </Button>
+    <Button type="button" variant="secondary" disabled={busy} onclick={() => importPicker.click()}>
+      Import JSON
+    </Button>
+    <input bind:this={importPicker} type="file" accept="application/json,.json" hidden onchange={importFile} />
+    <Button type="button" variant="secondary" disabled={busy} onclick={openLoadDialog}>
+      Load from URL
+    </Button>
+    <p class="status" role="status" aria-live="polite" title={status}>{status}</p>
+  </header>
 
-    {#if definition}
-      <section class="bar" aria-label="Export">
-        <div>
-          <label for="version">Version</label>
-          <input id="version" bind:value={definition.version} spellcheck="false" />
-        </div>
+  <Dialog bind:open={creating} title="New algorithm">
+    <NewAlgorithmForm oncreate={createNew} oncancel={() => (creating = false)} />
+  </Dialog>
+  <LoadFromUrlDialog bind:open={loadOpen} bind:url={schemaUrl} problem={loadProblem} {busy} onload={loadTypedUrl} />
+
+  <div class="workspace">
+    <div class="canvasArea">
+      <CanvasViewport
+        bind:this={canvasViewport}
+        width={box.width}
+        height={box.height}
+        bind:zoom
+        onplainclick={(pressed) => (selectedLoop = loopKeyAt(pressed))}
+      >
+        <AlgorithmCanvas
+          bind:nodes={definition.nodes}
+          path={[]}
+          {definition}
+          problems={[]}
+          {zoom}
+          selectedLoop={target}
+          {highlighted}
+          {keptInputs}
+          onrename={rename}
+        />
+      </CanvasViewport>
+    </div>
+    <EditorSidebar>
+      <ZoomControl {zoom} onreset={() => canvasViewport?.resetZoom()} />
+      <section class="export" aria-label="Export">
         <Button type="button" variant="secondary" onclick={() => (exportOpen = true)}>Export JSON</Button>
         <span class="state">{dirty ? 'Changed since opening' : 'No changes since opening'}</span>
       </section>
-    {:else}
-      <p>
-        Start with New algorithm, import an exported JSON file, or load one from a URL.
-      </p>
-    {/if}
+      <InputList
+        host={inputEntriesOf(inputs.runInputs, readers)}
+        variables={inputEntriesOf(variables, readers)}
+        highlighted={highlightedInput}
+        onhighlight={highlight}
+        nameProblem={(name) => inputNameProblem(name, definition.nodes, inputs)}
+        onadd={addInput}
+        onremove={(id) => (keptInputs = keptInputs.filter((kept) => kept !== id))}
+      />
+      <BlockMenu {loops} {target} ontarget={(key) => (selectedLoop = key)} onadd={add} />
+    </EditorSidebar>
   </div>
 
-  {#if definition}
-    {@const box = canvasBox(definition.nodes, null)}
-    <div class="workspace">
-      <div class="canvasArea">
-        <CanvasViewport
-          width={box.width}
-          height={box.height}
-          bind:zoom
-          onplainclick={(pressed) => (selectedLoop = loopKeyAt(pressed))}
-        >
-          <AlgorithmCanvas
-            bind:nodes={definition.nodes}
-            path={[]}
-            {definition}
-            problems={[]}
-            {zoom}
-            selectedLoop={target}
-            {highlighted}
-            {keptInputs}
-            onrename={rename}
-          />
-        </CanvasViewport>
-      </div>
-      <EditorSidebar>
-        {#if inputs}
-          <InputList
-            host={inputEntriesOf(inputs.runInputs, readers)}
-            variables={inputEntriesOf(variables, readers)}
-            highlighted={highlightedInput}
-            onhighlight={highlight}
-            nameProblem={(name) => (definition === null ? '' : inputNameProblem(name, definition.nodes, inputs))}
-            onadd={addInput}
-            onremove={(id) => (keptInputs = keptInputs.filter((kept) => kept !== id))}
-          />
-        {/if}
-        <BlockMenu {loops} {target} ontarget={(key) => (selectedLoop = key)} onadd={add} />
-      </EditorSidebar>
-    </div>
-
-    {#if exportOpen}
-      <DefinitionExportDialog
-        bind:open={exportOpen}
-        title="Export {definition.name}"
-        note="The definition at version {definition.version}."
-        filename="{definition.name}-{definition.version}.json"
-        json={exportJson(definition)}
-      />
-    {/if}
+  {#if exportOpen}
+    <DefinitionExportDialog
+      bind:open={exportOpen}
+      title="Export {definition.name}"
+      note="The definition, stamped with when it was exported."
+      filename="{definition.name}.json"
+      json={exportJson(definition)}
+    />
   {/if}
 </main>
 
 <style>
-  /* The canvas runs the full width of the window; everything else keeps to a readable column. */
+  /* The bar takes one thin line; the canvas and the sidebar take the rest of the window. */
   .editor {
-    padding: 1.75rem 0 3rem;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
   }
-  .column {
+  .topbar {
     box-sizing: border-box;
-    max-width: 1440px;
-    margin: 0 auto;
-    padding-inline: max(3vw, 16px);
-  }
-  header {
-    padding-bottom: 1rem;
+    display: flex;
+    flex: none;
+    gap: 6px;
+    align-items: center;
+    height: 40px;
+    padding: 0 12px;
     border-bottom: 1px solid var(--border);
   }
   h1 {
-    margin: 0 0 1rem;
-  }
-  .pick,
-  .bar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.75rem;
-    align-items: end;
-  }
-  .bar {
-    padding-block: 1rem;
-  }
-  .load {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.75rem;
-    align-items: end;
-  }
-  .load input {
-    width: min(480px, 80vw);
-  }
-  label {
-    display: block;
-    margin-bottom: 0.25rem;
-    font-size: 14px;
-  }
-  input {
-    min-height: 44px;
-    padding: 0 0.75rem;
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    background: var(--bg);
-    color: var(--text-h);
-    font-family: var(--mono);
+    margin: 0 10px 0 0;
     font-size: 16px;
+    line-height: 1;
   }
-  input:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
+  /* Bar-sized: the shared button defaults to a page form's size. */
+  .topbar :global(.ui-btn),
+  .export :global(.ui-btn) {
+    flex: none;
+    padding: 0.2rem 0.7rem;
+    font-size: 13px;
   }
+  /* The last message, on what is left of the line; hovering it shows all of it. */
   .status {
-    min-height: 1.5em;
-    margin: 0.75rem 0 0;
-    font-size: 15px;
+    flex: 1;
+    min-width: 0;
+    margin: 0 0 0 8px;
+    overflow: hidden;
+    font-size: 13px;
+    color: var(--text);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .export {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    padding: 12px;
+    border-bottom: 1px solid var(--border);
   }
   .state {
-    padding-bottom: 0.75rem;
-    font-size: 14px;
+    font-size: 12px;
     color: var(--text);
   }
-  /* The canvas takes what the block menu leaves of the window's width. */
+  /* The canvas takes what the sidebar leaves of the window's width. */
   .workspace {
     display: flex;
+    flex: 1;
     align-items: stretch;
+    min-height: 0;
   }
   .canvasArea {
     flex: 1;
     min-width: 0;
-  }
-  .bar :global(.ui-btn--secondary),
-  .pick :global(.ui-btn--secondary) {
-    flex: none;
   }
 </style>

@@ -49,9 +49,8 @@ const pointColumns = $derived<Column[]>(
     ? []
     : [
         ...table.axes.map((axis) => ({
-          id: axis.nameId.id,
-          label:
-            axis.nameId.id === table.outputAxis.id ? `${axis.nameId.id} (result)` : axis.nameId.id,
+          id: axis.nameId,
+          label: axis.nameId === table.outputAxis ? `${axis.nameId} (result)` : axis.nameId,
         })),
         {
           id: REMOVE,
@@ -68,7 +67,7 @@ const pointRows = $derived(
 const oneInput = $derived(table !== undefined && table.axes.length === 2)
 
 function coordOf(point: TablePoint, axisId: string) {
-  return point.coord.find((value) => value.axisId.id === axisId)
+  return point.coord.find((value) => value.axisId === axisId)
 }
 
 function setCoord(point: TablePoint, axisId: string, value: number) {
@@ -77,9 +76,7 @@ function setCoord(point: TablePoint, axisId: string, value: number) {
   else
     point.coord.push({
       value,
-      axisId: {
-        id: axisId,
-      },
+      axisId: axisId,
     })
 }
 
@@ -89,11 +86,9 @@ function addPoint() {
   table.points.push({
     coord: table.axes.map((axis) => ({
       value:
-        (last === undefined ? 0 : (coordOf(last, axis.nameId.id)?.value ?? 0)) +
-        (axis.nameId.id === table.outputAxis.id ? 0 : 1),
-      axisId: {
-        id: axis.nameId.id,
-      },
+        (last === undefined ? 0 : (coordOf(last, axis.nameId)?.value ?? 0)) +
+        (axis.nameId === table.outputAxis ? 0 : 1),
+      axisId: axis.nameId,
     })),
   })
 }
@@ -124,16 +119,16 @@ function addPoint() {
 
   {#snippet axisCell(axis: TableAxis, column: Column)}
     {#if column.id === 'axis'}
-      <code>{axis.nameId.id}</code>
+      <code>{axis.nameId}</code>
     {:else if column.id === 'unit'}
-      <input value={axis.unitLabel} aria-label="Unit of {axis.nameId.id}" onchange={(event) => (axis.unitLabel = event.currentTarget.value)} />
+      <input value={axis.unitLabel} aria-label="Unit of {axis.nameId}" onchange={(event) => (axis.unitLabel = event.currentTarget.value)} />
     {:else if column.id === 'min'}
-      <NumberField value={axis.clampMinValue} nullable label="Lowest {axis.nameId.id}" onchange={(value) => (axis.clampMinValue = value)} />
+      <NumberField value={axis.clampMinValue} nullable label="Lowest {axis.nameId}" onchange={(value) => (axis.clampMinValue = value)} />
     {:else}
-      <NumberField value={axis.clampMaxValue} nullable label="Highest {axis.nameId.id}" onchange={(value) => (axis.clampMaxValue = value)} />
+      <NumberField value={axis.clampMaxValue} nullable label="Highest {axis.nameId}" onchange={(value) => (axis.clampMaxValue = value)} />
     {/if}
   {/snippet}
-  <Table caption="Axes of {block.name.id}" columns={axisColumns} rows={table.axes} rowKey={(axis) => axis.nameId.id} cell={axisCell} />
+  <Table caption="Axes of {block.name}" columns={axisColumns} rows={table.axes} rowKey={(axis) => axis.nameId} cell={axisCell} />
 
   {#snippet pointCell(row: { point: TablePoint; index: number }, column: Column)}
     {#if column.id === REMOVE}
@@ -146,7 +141,7 @@ function addPoint() {
       />
     {/if}
   {/snippet}
-  <Table caption="Points of {block.name.id}" columns={pointColumns} rows={pointRows} rowKey={(row) => String(row.index)} cell={pointCell} empty="No points yet." />
+  <Table caption="Points of {block.name}" columns={pointColumns} rows={pointRows} rowKey={(row) => String(row.index)} cell={pointCell} empty="No points yet." />
   <Button type="button" variant="secondary" onclick={addPoint}>Add point</Button>
 
   {#if oneInput}

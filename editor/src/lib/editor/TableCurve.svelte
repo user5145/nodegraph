@@ -12,14 +12,14 @@ const WIDTH = 220
 const HEIGHT = 90
 const PAD = 8
 
-const input = $derived(table.axes.find((axis) => axis.nameId.id !== table.outputAxis.id))
+const input = $derived(table.axes.find((axis) => axis.nameId !== table.outputAxis))
 const pairs = $derived(
   input === undefined
     ? []
     : table.points
         .map((point) => ({
-          x: valueAt(point, input.nameId.id),
-          y: valueAt(point, table.outputAxis.id),
+          x: valueAt(point, input.nameId),
+          y: valueAt(point, table.outputAxis),
         }))
         .filter((pair) => Number.isFinite(pair.x) && Number.isFinite(pair.y))
         .sort((a, b) => a.x - b.x),
@@ -27,7 +27,7 @@ const pairs = $derived(
 const path = $derived(pathOf(pairs))
 
 function valueAt(point: TablePoint, axisId: string): number {
-  return point.coord.find((value) => value.axisId.id === axisId)?.value ?? Number.NaN
+  return point.coord.find((value) => value.axisId === axisId)?.value ?? Number.NaN
 }
 
 function pathOf(
@@ -43,7 +43,7 @@ function pathOf(
   const sy = (y: number) => HEIGHT - PAD - ((y - ys.min) / ys.size) * (HEIGHT - 2 * PAD)
   const [first, ...rest] = points
   const segments = rest.map((point, index) =>
-    table.interpolation === 'STEP'
+    table.interpolation === 'Step'
       ? `L${sx(points[index].x)},${sy(point.y)} L${sx(point.x)},${sy(point.y)}`
       : `L${sx(point.x)},${sy(point.y)}`,
   )
@@ -61,7 +61,7 @@ function spanOf(values: number[]) {
 </script>
 
 {#if path !== ''}
-  <svg viewBox="0 0 {WIDTH} {HEIGHT}" role="img" aria-label="Curve of {table.outputAxis.id} by {input?.nameId.id}">
+  <svg viewBox="0 0 {WIDTH} {HEIGHT}" role="img" aria-label="Curve of {table.outputAxis} by {input?.nameId}">
     <path d={path} />
   </svg>
 {/if}
