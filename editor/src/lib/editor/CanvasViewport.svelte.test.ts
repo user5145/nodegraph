@@ -83,6 +83,63 @@ describe('canvas viewport', () => {
     expect(props.zoom).toBe(1)
   })
 
+  it('given the canvas zoomed and panned, when shown, then the dots on the whole window follow it: spaced and sized by the zoom, shifted by the pan', () => {
+    const background = target.querySelector('.canvas') as HTMLElement
+    background.dispatchEvent(mouse('mousedown', 100, 100))
+    background.dispatchEvent(mouse('mousemove', 60, 70))
+    background.dispatchEvent(mouse('mouseup', 60, 70))
+
+    viewport().dispatchEvent(
+      new WheelEvent('wheel', {
+        deltaY: -500,
+        bubbles: true,
+        cancelable: true,
+      }),
+    )
+    flushSync()
+
+    const dots = (name: string) => viewport().style.getPropertyValue(name)
+    const [x, y, zoom] = content()
+      .style.transform.match(/-?[\d.]+/g)
+      ?.map(Number) ?? [
+      0,
+      0,
+      0,
+    ]
+    expect(zoom).toBe(2)
+    expect([
+      dots('--dot'),
+      dots('--dots'),
+      dots('--dots-x'),
+      dots('--dots-y'),
+    ]).toEqual([
+      '2px',
+      '40px',
+      `${x}px`,
+      `${y}px`,
+    ])
+  })
+
+  it('given the canvas zoomed out, when shown, then the dots come closer but stay 1px, so they still show', () => {
+    viewport().dispatchEvent(
+      new WheelEvent('wheel', {
+        deltaY: 500,
+        bubbles: true,
+        cancelable: true,
+      }),
+    )
+    flushSync()
+
+    expect(props.zoom).toBe(0.5)
+    expect([
+      viewport().style.getPropertyValue('--dot'),
+      viewport().style.getPropertyValue('--dots'),
+    ]).toEqual([
+      '1px',
+      '10px',
+    ])
+  })
+
   it('given the mouse down on the background, when dragged, then the canvas follows the mouse', () => {
     const background = target.querySelector('.canvas') as HTMLElement
 

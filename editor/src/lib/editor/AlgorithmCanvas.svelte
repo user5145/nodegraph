@@ -239,10 +239,12 @@ function remove(index: number) {
 
 <div
   class="canvas"
+  class:inner={loop !== undefined}
   bind:this={canvas}
   data-pan-surface
   style:width="{box.width}px"
   style:height="{box.height}px"
+  style:--dots="{CARD.dots}px"
 >
   <svg class="wires" width={box.width} height={box.height} aria-hidden="true">
     {#each wires as wire (`${wire.from}#${wire.output}>${wire.to}#${wire.row}`)}
@@ -360,8 +362,11 @@ function remove(index: number) {
 <style>
   .canvas {
     position: relative;
+  }
+  /* A loop's inside shows its dots within the card; the top level's fill the viewport around it. */
+  .canvas.inner {
     background-image: radial-gradient(var(--border) 1px, transparent 1px);
-    background-size: 20px 20px;
+    background-size: var(--dots) var(--dots);
   }
   .wires {
     position: absolute;

@@ -3,6 +3,7 @@ import { select } from 'd3-selection'
 import { type ZoomBehavior, type ZoomTransform, zoom as zoomBehavior, zoomIdentity } from 'd3-zoom'
 import { type Snippet, untrack } from 'svelte'
 import { providePopupZoom } from '$lib/ui/popupZoom'
+import { CARD } from './cardGeometry'
 import { clampedView } from './clampedView'
 import { CLICK_SLOP } from './clickSlop'
 import { REVEAL } from './revealBlock'
@@ -14,6 +15,8 @@ import { revealShift } from './revealShift'
 // there (a card, a pipe, a field). The canvas can't be panned past its own edges, as with scrolling.
 // A press released where it started, on anything inside, is a plain click: not a pan or a drag.
 // The zoom is shown, and reset, wherever the page chooses: it binds [zoom] and calls resetZoom.
+// Its background is the canvas's dot grid, moved and scaled with the canvas, so the dots fill the
+// window however small the canvas is. A dot never shrinks under 1px: smaller, it can't be seen.
 type Props = {
   /** The canvas's own size, in canvas pixels. */
   width: number
@@ -163,6 +166,10 @@ function isBackground(target: EventTarget | null): boolean {
   aria-label="Canvas"
   bind:this={viewport}
   data-pan-surface
+  style:--dot="{Math.max(1, view.k)}px"
+  style:--dots="{CARD.dots * view.k}px"
+  style:--dots-x="{view.x}px"
+  style:--dots-y="{view.y}px"
   onpointerdowncapture={notePress}
   onpointerupcapture={endPress}
 >
@@ -183,6 +190,9 @@ function isBackground(target: EventTarget | null): boolean {
     position: relative;
     overflow: hidden;
     height: 100%;
+    background-image: radial-gradient(var(--border) var(--dot), transparent var(--dot));
+    background-position: var(--dots-x) var(--dots-y);
+    background-size: var(--dots) var(--dots);
     touch-action: none;
   }
   /* Cards set their own cursor, so only the background shows the hand. */
