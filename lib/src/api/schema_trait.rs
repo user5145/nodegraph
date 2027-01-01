@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use crate::{vo, HostDynamicInput, InputValueDto};
+use crate::{vo, InputValueDto};
 use vo::*;
 
 pub struct VariableDto {
@@ -16,9 +16,10 @@ pub struct AlgorithmDto {
 }
 
 /// Other blocks read this block's value by `name`; a loop's values are read as `<loop>.<output>`.
-/// `input` is positional and used by thresholds, sums, products, divisions and lambdas only: tables
-/// read through their axes, loops through their own fields. `min_width` and `min_height` are the
-/// least size the editor draws the block at, 0 for none: it grows past them to fit what it holds.
+/// `input` is positional and used by thresholds, sums, products, divisions, lambdas and variable
+/// changes (the value they pass through) only: tables read through their axes, loops through their
+/// own fields. `min_width` and `min_height` are the least size the editor draws the block at, 0 for
+/// none: it grows past them to fit what it holds.
 #[derive(Debug, Clone, PartialEq)]
 pub struct AlgorithmNodeDto {
     pub name: InputId,
@@ -65,7 +66,7 @@ pub enum NodeKindDto {
         expected_inputs: Vec<InputId>,
         // contains both static and dynamic inputs,
         // all dynamic inputs get pre calculated, a loop is detected
-        calculate_wasm_base64: String, //fn(inputs: HashMap<InputId, InputValue>) -> InputValue>,
+        calculate_wasm: Vec<u8>, //fn(inputs: HashMap<InputId, InputValue>) -> InputValue>,
         wasm_hash: String
     },
 
@@ -75,7 +76,7 @@ pub enum NodeKindDto {
         /// contains both static and dynamic inputs,
         /// all dynamic inputs get pre calculated, a loop is detected
         /// mock function to test in the web editor
-        mock_wasm_base64: String,
+        mock_wasm: Vec<u8>,
         mock_wasm_hash: String
     },
 
@@ -91,11 +92,11 @@ pub enum NodeKindDto {
         outputs: Vec<OutputDto>,
     },
 
-    /// Runs `nodes` until a run after which any of
-    /// `break_when` holds: that run is the last. Its `variables` carry values from one run to the
-    /// next: blocks inside, nested loops included, read them as `<loop>.<name>`. They are written
-    /// only between runs, so every block in a run sees the same values. Outside, only `outputs`
-    /// from the last run are readable.
+    /// Runs `nodes` until a run after which any of `break_when` holds: that run is the last. Its
+    /// `variables` carry values from one run to the next: blocks inside, nested loops included,
+    /// read them as `<loop>.<name>`. A ChangeVariable inside changes them only for the blocks
+    /// downstream of it, and the variables that reach `outputs` are where the next run starts.
+    /// Changes never leave the loop: outside, only `outputs` from the last run are readable.
     RepeatLoop {
         variables: HashMap<InputId, InputValueDto>,
         break_when: Vec<BreakRuleDto>,
@@ -106,7 +107,6 @@ pub enum NodeKindDto {
     ChangeVariable {
         // overrides key with value
         variables: HashMap<InputId, InputId>,
-        outputs: Vec<OutputDto>,
     }
 }
 

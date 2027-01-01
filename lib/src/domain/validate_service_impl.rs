@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use crate::AlgorithmDto;
 use crate::vo::ValidationStatus;
 use super::domain_trait::ValidateService;
@@ -16,7 +18,11 @@ impl ValidateServiceImpl {
 }
 
 impl ValidateService for ValidateServiceImpl {
+    /// Builds with the mocks in place of host lambdas, so validating needs none.
     fn validate(&self, algorithm: AlgorithmDto) -> ValidationStatus {
-        todo!()
+        match self.factory.create(algorithm, &HashMap::new(), true) {
+            Ok(aggregate) => aggregate.validate(),
+            Err(problem) => problem,
+        }
     }
 }

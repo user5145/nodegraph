@@ -1,9 +1,11 @@
 use std::collections::HashMap;
 
-use crate::{AlgorithmParamsDto, HostDynamicInput, InputId, InputValueDto};
+use crate::{AlgorithmParamsDto, InputId};
 use crate::vo::{NodeResult, RunOutcome, Step, ValidationStatus};
 use super::domain_trait::AlgorithmAggRoot;
 use super::node::AlgorithmNode;
+use super::variables::Variables;
+use super::variables_version::VariablesVersion;
 
 /// One algorithm and the state of its run, saved after every node that runs so the editor can
 /// step through it and show every value.
@@ -11,9 +13,10 @@ pub(crate) struct AlgorithmAggRootImpl {
     /// The top-level canvas; loops hold their own nodes.
     nodes: Vec<AlgorithmNode>,
 
-    /// The current run's inputs, as the host passed them to `run`.
-    variables: HashMap<InputId, InputValueDto>,
-    host_dynamic_inputs: HashMap<InputId, HostDynamicInput>,
+    /// Every copy made so far in this run; `Initial` holds the variables the host passed to `run`.
+    /// A node finds its copy under its `variables_version`; `Any` never has one, as its nodes read
+    /// no variable.
+    variables: HashMap<VariablesVersion, Variables>,
 
     /// Every id worked out so far in this run: blocks, run inputs and `<loop>.<output>` values.
     results: HashMap<InputId, NodeResult>,
@@ -26,7 +29,6 @@ impl AlgorithmAggRootImpl {
         Self {
             nodes,
             variables: HashMap::new(),
-            host_dynamic_inputs: HashMap::new(),
             results: HashMap::new(),
             steps: Vec::new(),
         }
