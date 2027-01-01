@@ -82,10 +82,10 @@ impl SearchLoop {
             let slots: HashSet<&InputId> = candidates.iter().flat_map(|candidate| candidate.inputs.keys()).collect();
             for slot in slots {
                 if !slot.is_valid_name() || slot.as_str() == Self::CANDIDATE {
-                    problems.push(format!("slot \"{}\" isn't a valid name (letters, digits and _, starting with a letter)", slot.as_str()));
+                    problems.push(format!("slot \"{slot}\" isn't a valid name (letters, digits and _, starting with a letter)"));
                 }
                 if self.canvas.node_read_by(slot).is_some() {
-                    problems.push(format!("{} is both a slot and a block inside", slot.as_str()));
+                    problems.push(format!("{slot} is both a slot and a block inside"));
                 }
             }
         }

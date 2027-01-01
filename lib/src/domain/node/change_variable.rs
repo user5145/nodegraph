@@ -28,7 +28,7 @@ impl ChangeVariable {
             self.variables
                 .keys()
                 .filter(|variable| !variable.is_valid_variable_name())
-                .map(|variable| format!("variable \"{}\" isn't a valid name (letters, digits and _, starting with a letter)", variable.as_str())),
+                .map(|variable| format!("variable \"{variable}\" isn't a valid name (letters, digits and _, starting with a letter)")),
         );
         problems
     }

@@ -55,7 +55,7 @@ impl AxesBlock {
             OutOfRangePolicy::Clamp => Ok(bound),
             OutOfRangePolicy::Error => Err(format!(
                 "{} = {} {} is {} {}",
-                axis.name_id.as_str(),
+                axis.name_id,
                 value,
                 axis.unit_label,
                 if below.is_some() { "below min" } else { "above max" },
@@ -135,13 +135,13 @@ impl AxesBlock {
                 let missing = axis_names
                     .iter()
                     .filter(|name| !present.contains(*name))
-                    .map(move |name| format!("point {number} has no value for {}", name.as_str()));
-                let twice = self.duplicates(named).into_iter().map(move |name| format!("point {number} has two values for {}", name.as_str()));
+                    .map(move |name| format!("point {number} has no value for {name}"));
+                let twice = self.duplicates(named).into_iter().map(move |name| format!("point {number} has two values for {name}"));
                 let not_numbers = point
                     .coord
                     .iter()
                     .filter(|value| !value.value.is_finite())
-                    .map(move |value| format!("point {number} has no number for {}", value.axis_id.as_str()));
+                    .map(move |value| format!("point {number} has no number for {}", value.axis_id));
                 missing.chain(twice).chain(not_numbers).collect::<Vec<_>>()
             })
             .collect()
@@ -198,7 +198,7 @@ impl BlockTrait for AxesBlock {
             return NodeResult::Error { reason: "the table has no complete points".to_string() };
         }
         let Some(output_axis) = self.axes.iter().find(|axis| axis.name_id == self.output_axis) else {
-            return NodeResult::Error { reason: format!("output_axis {} isn't one of its axes", self.output_axis.as_str()) };
+            return NodeResult::Error { reason: format!("output_axis {} isn't one of its axes", self.output_axis) };
         };
         match self.bounded(output, output_axis) {
             Ok(value) => NodeResult::Success(InputValueDto::NumberValue(value)),
@@ -209,12 +209,12 @@ impl BlockTrait for AxesBlock {
     /// Tables read through their axes, so `input` isn't theirs to check.
     fn problems(&self, _input: &[InputId]) -> Vec<String> {
         let Some(output) = self.axes.iter().find(|axis| axis.name_id == self.output_axis) else {
-            return vec![format!("output_axis {} isn't one of its axes", self.output_axis.as_str())];
+            return vec![format!("output_axis {} isn't one of its axes", self.output_axis)];
         };
         let input_axes = self.input_axes();
         let mut problems: Vec<String> = self.duplicates(self.axes.iter().map(|axis| &axis.name_id).collect())
             .into_iter()
-            .map(|name| format!("two axes are named {}", name.as_str()))
+            .map(|name| format!("two axes are named {name}"))
             .collect();
         if output.input_id.is_some() {
             problems.push("the output axis reads nothing, so its input_id must be empty".to_string());
@@ -226,13 +226,13 @@ impl BlockTrait for AxesBlock {
             input_axes
                 .iter()
                 .filter(|axis| axis.input_id.is_none())
-                .map(|axis| format!("input axis {} reads nothing", axis.name_id.as_str())),
+                .map(|axis| format!("input axis {} reads nothing", axis.name_id)),
         );
         problems.extend(
             self.axes
                 .iter()
                 .filter(|axis| matches!((axis.clamp_min_value, axis.clamp_max_value), (Some(min), Some(max)) if min > max))
-                .map(|axis| format!("axis {} has min above max", axis.name_id.as_str())),
+                .map(|axis| format!("axis {} has min above max", axis.name_id)),
         );
         problems.extend(self.point_problems());
         problems.extend(self.grid_problems(&input_axes));

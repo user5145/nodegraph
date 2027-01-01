@@ -38,7 +38,7 @@ impl AlgorithmNode {
 
     /// Everything wrong with this node, each message starting with `label` and its name.
     pub(crate) fn problems(&self, canvas: &Canvas, label: &str) -> Vec<String> {
-        let label = format!("{label}{}", self.name.as_str());
+        let label = format!("{label}{}", self.name);
         let kind_problems = match &self.kind {
             NodeKind::Block(block) => block.problems(&self.input),
             NodeKind::Threshold(threshold) => threshold.problems(&self.input),
@@ -84,7 +84,7 @@ impl AlgorithmNode {
                     _ => false,
                 };
                 let is_loop = matches!(read.kind, NodeKind::SearchLoop(_) | NodeKind::RepeatLoop(_));
-                let name = read.name.as_str();
+                let name = &read.name;
                 match output {
                     None if is_loop => Some(format!("{name} is a loop; read one of its outputs as {name}.<output>")),
                     Some(output) if !exposed(output) => Some(format!("{name} has no output {output}")),

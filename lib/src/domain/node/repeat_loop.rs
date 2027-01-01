@@ -64,7 +64,7 @@ impl RepeatLoop {
             self.variables
                 .keys()
                 .filter(|variable| !variable.is_valid_name())
-                .map(|variable| format!("variable \"{}\" isn't a valid name (letters, digits and _, starting with a letter)", variable.as_str())),
+                .map(|variable| format!("variable \"{variable}\" isn't a valid name (letters, digits and _, starting with a letter)")),
         );
         let mut seen = HashSet::new();
         for output in &self.outputs {

@@ -83,7 +83,7 @@ fn step_ids(outcome: &RunOutcome) -> Vec<String> {
     steps
         .iter()
         .map(|step| match step {
-            Step::Value { id, .. } | Step::Search { id, .. } | Step::Repeat { id, .. } => id.as_str().to_string(),
+            Step::Value { id, .. } | Step::Search { id, .. } | Step::Repeat { id, .. } => id.to_string(),
         })
         .collect()
 }

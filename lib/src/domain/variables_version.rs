@@ -23,8 +23,8 @@ impl VariablesVersion {
         match self {
             Self::Any => "any copy".to_string(),
             Self::Initial => "the run's variables".to_string(),
-            Self::ChangedBy(change) => format!("the copy {} made", change.as_str()),
-            Self::LoopRunStart(loop_name) => format!("the copy a run of {} starts from", loop_name.as_str()),
+            Self::ChangedBy(change) => format!("the copy {change} made"),
+            Self::LoopRunStart(loop_name) => format!("the copy a run of {loop_name} starts from"),
         }
     }
 }

@@ -22,9 +22,9 @@ impl Halt {
     pub(crate) fn reason(&self) -> String {
         match &self.result {
             NodeResult::OutOfRange { reason } | NodeResult::Error { reason } => {
-                format!("{}: {}", self.at.as_str(), reason)
+                format!("{}: {reason}", self.at)
             }
-            NodeResult::Success(_) => format!("{}: succeeded", self.at.as_str()),
+            NodeResult::Success(_) => format!("{}: succeeded", self.at),
         }
     }
 }

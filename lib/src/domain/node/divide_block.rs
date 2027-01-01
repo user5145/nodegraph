@@ -16,7 +16,7 @@ impl BlockTrait for DivideBlock {
         for divisor in divisors {
             let value = divisor.value.number();
             if value == 0.0 {
-                return NodeResult::OutOfRange { reason: format!("divides by {}, which is 0", divisor.id.as_str()) };
+                return NodeResult::OutOfRange { reason: format!("divides by {}, which is 0", divisor.id) };
             }
             quotient /= value;
         }

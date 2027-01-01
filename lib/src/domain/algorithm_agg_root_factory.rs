@@ -96,7 +96,7 @@ impl AlgorithmAggRootFactory {
             return Ok(());
         }
         if !in_progress.insert(node.name.clone()) {
-            return Err(Problems::new(vec![format!("{} is in a loop: its pipes lead back to it", node.name.as_str())]));
+            return Err(Problems::new(vec![format!("{} is in a loop: its pipes lead back to it", node.name)]));
         }
         for upstream in self.upstream_of(node) {
             // An id naming no node of this canvas is a variable, a run input or, inside a loop, a
@@ -273,7 +273,7 @@ impl AlgorithmAggRootFactory {
             .chain(break_when.iter().flat_map(|rule| [&rule.input_id, &rule.compared_to]))
             .filter_map(|id| canvas.node_read_by(id))
             .collect();
-        let label = format!("{}'s outputs and stop rules", name.as_str());
+        let label = format!("{name}'s outputs and stop rules");
         self.variables_version(&label, &ends, true, &VariablesVersion::LoopRunStart(name.clone()))
     }
 
@@ -284,7 +284,7 @@ impl AlgorithmAggRootFactory {
             nodes
                 .iter()
                 .filter(|node| !seen.insert(&node.name) && reported.insert(&node.name))
-                .map(|node| format!("two blocks are named {}", node.name.as_str()))
+                .map(|node| format!("two blocks are named {}", node.name))
                 .collect(),
         )
     }

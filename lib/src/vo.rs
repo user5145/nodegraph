@@ -1,9 +1,9 @@
 use std::collections::HashMap;
-use derive_more::Deref;
+use derive_more::{Deref, Display};
 use crate::{AlgorithmDto, BreakRuleDto, InputValueDto};
 
 /// Names a table axis. Human-readable, for easier debugging.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Deref)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Deref, Display)]
 pub struct AxisId(String);
 
 impl AxisId {
@@ -14,7 +14,7 @@ impl AxisId {
 
 /// Names what a block reads: another block, a run input, a loop's value. Human-readable, for easier
 /// debugging.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Deref)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Deref, Display)]
 pub struct InputId( String );
 
 impl InputId {
@@ -26,7 +26,7 @@ impl InputId {
 
     /// `<loop>.<name>`: a loop's output outside it, or a repeat loop's variable inside it.
     pub(crate) fn dotted(loop_name: &InputId, name: &InputId) -> Self {
-        Self(format!("{}.{}", loop_name.0, name.0))
+        Self(format!("{loop_name}.{name}"))
     }
 
     /// The node this id reads: the loop for `<loop>.<name>`, otherwise the id itself.
