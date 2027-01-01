@@ -15,6 +15,7 @@ import EditorSidebar from '$lib/editor/EditorSidebar.svelte'
 import InputList from '$lib/editor/InputList.svelte'
 import LoadFromUrlDialog from '$lib/editor/LoadFromUrlDialog.svelte'
 import NewAlgorithmForm from '$lib/editor/NewAlgorithmForm.svelte'
+import ZoomControl from '$lib/editor/ZoomControl.svelte'
 import { inputEntriesOf } from '$lib/editor/inputEntriesOf'
 import { inputNameProblem } from '$lib/editor/inputNameProblem'
 import { inputReaders } from '$lib/editor/inputReaders'
@@ -28,6 +29,7 @@ import { renameLoopOutput } from '$lib/editor/renameLoopOutput'
 import { renameLoopVariable } from '$lib/editor/renameLoopVariable'
 import type { RenameRequest } from '$lib/editor/renameRequest'
 import { revealBlock } from '$lib/editor/revealBlock'
+import { sampleDefinition } from '$lib/editor/sampleDefinition'
 import { scopeOf } from '$lib/editor/scopeOf'
 import { startNaming } from '$lib/editor/startNaming'
 import { log } from '$lib/log'
@@ -36,26 +38,29 @@ import Button from '$lib/ui/Button.svelte'
 import Dialog from '$lib/ui/Dialog.svelte'
 import { writeJson } from '$lib/writeJson'
 
-// The editor: start a new algorithm, import an exported file, or load one from a URL, then change
-// its blocks and export the result. Nothing is ever sent anywhere.
+// The editor: it opens on a sample algorithm. Starting a new one, importing an exported file or
+// loading one from a URL replaces whatever is open, changed or not; then its blocks are changed and
+// the result exported. Nothing is ever sent anywhere.
 
 const SCOPE = 'editor'
 /** Far above any algorithm's export, which runs to tens of kilobytes; keeps a wrong pick from stalling the tab. */
 const IMPORT_LIMIT = 5 * 1024 * 1024
 
-let definition = $state<AlgorithmDefinition | null>(null)
+const sample = sampleDefinition()
+let definition = $state<AlgorithmDefinition>(sample)
 /** The JSON the definition was opened as, so changes show against it; '' for a new algorithm. */
-let loadedJson = $state('')
+let loadedJson = $state(writeJson(sample, AlgorithmDefinition))
 /** The URL typed or pasted to load a definition from. */
 let schemaUrl = $state('')
 /** The popup asking for that URL is open. */
 let loadOpen = $state(false)
 /** Why the last load from a URL failed, shown in its popup. */
 let loadProblem = $state('')
-let status = $state('')
+let status = $state('Start from this sample, or use New algorithm, Import JSON or Load from URL.')
 let busy = $state(false)
 let exportOpen = $state(false)
 let zoom = $state(1)
+let canvasViewport = $state<ReturnType<typeof CanvasViewport>>()
 /** The block key of the loop picked to take new blocks; null for the top level. */
 let selectedLoop = $state<string | null>(null)
 /**
@@ -63,31 +68,27 @@ let selectedLoop = $state<string | null>(null)
  * whose last reader goes stays listed until it is removed or the page reloads; an export holds
  * only the blocks.
  */
-let keptInputs = $state<string[]>([])
+let keptInputs = $state<string[]>(scopeOf(sample, []).runInputs)
 /** The input whose readers are outlined. */
 let highlightedInput = $state<string | null>(null)
 /** The popup naming a new algorithm is open. */
 let creating = $state(false)
 let importPicker: HTMLInputElement
 
-const dirty = $derived(
-  definition !== null && writeJson(definition, AlgorithmDefinition) !== loadedJson,
-)
-const loops = $derived(definition === null ? [] : loopTargets(definition.nodes))
+const dirty = $derived(writeJson(definition, AlgorithmDefinition) !== loadedJson)
+const loops = $derived(loopTargets(definition.nodes))
 // A deleted loop stops being the target by itself; new blocks then go to the top level.
 const target = $derived(loops.some((loop) => loop.key === selectedLoop) ? selectedLoop : null)
-const readers = $derived(
-  definition === null ? new Map<string, string[]>() : inputReaders(definition.nodes),
-)
-const inputs = $derived(definition === null ? null : scopeOf(definition, [], keptInputs))
-const variables = $derived(definition === null ? [] : loopVariablesOf(definition.nodes))
+const readers = $derived(inputReaders(definition.nodes))
+const inputs = $derived(scopeOf(definition, [], keptInputs))
+const variables = $derived(loopVariablesOf(definition.nodes))
+const box = $derived(canvasBox(definition.nodes, null))
 const highlighted = $derived(
   new Set(highlightedInput === null ? [] : (readers.get(highlightedInput) ?? [])),
 )
 
 // Done here, where the definition is owned: a rename rewires blocks on every canvas up the path.
 function rename(request: RenameRequest) {
-  if (definition === null) return
   const { path, from, to } = request
   if (request.what === 'output') renameLoopOutput(definition.nodes, path, request.loop, from, to)
   else if (request.what === 'variable')
@@ -102,7 +103,6 @@ function rename(request: RenameRequest) {
 
 // A loop's block key is its inner canvas's path, joined by '/', which no name contains.
 async function add(kind: NewBlockKind) {
-  if (definition === null) return
   const key = addBlock(definition, target === null ? [] : target.split('/'), kind, keptInputs)
   if (key === '') return
   log.info(SCOPE, `added ${kind} block ${key}`)
@@ -194,25 +194,14 @@ function refuseUrl(message: string) {
   log.warn(SCOPE, `refused a definition from a URL: ${message}`)
 }
 
-// The editor starts afresh on [next]; [loaded] is the JSON it was opened as, so changes show against it.
+// The editor starts afresh on [next], dropping what was open; [loaded] is the JSON it was opened as,
+// so changes show against it.
 function open(next: AlgorithmDefinition, loaded: string) {
   selectedLoop = null
   keptInputs = scopeOf(next, []).runInputs
   highlightedInput = null
   definition = next
   loadedJson = loaded
-}
-
-// Back to the definition as it was opened; a new algorithm has nothing to go back to, so it closes.
-function discard() {
-  if (loadedJson === '') {
-    definition = null
-    status = ''
-    return
-  }
-  const read = readJson(loadedJson, AlgorithmDefinition)
-  if (read.ok) open(read.value, loadedJson)
-  status = ''
 }
 
 // The definition as it leaves the editor. A constant no row reads is left out: only rows hold
@@ -240,19 +229,16 @@ function exportJson(current: AlgorithmDefinition): string {
 <main class="editor">
   <header class="topbar">
     <h1>nodegraph</h1>
-    <Button type="button" variant="secondary" disabled={busy || dirty} onclick={() => (creating = true)}>
+    <Button type="button" variant="secondary" disabled={busy} onclick={() => (creating = true)}>
       New algorithm
     </Button>
-    <Button type="button" variant="secondary" disabled={busy || dirty} onclick={() => importPicker.click()}>
+    <Button type="button" variant="secondary" disabled={busy} onclick={() => importPicker.click()}>
       Import JSON
     </Button>
     <input bind:this={importPicker} type="file" accept="application/json,.json" hidden onchange={importFile} />
-    <Button type="button" variant="secondary" disabled={busy || dirty} onclick={openLoadDialog}>
+    <Button type="button" variant="secondary" disabled={busy} onclick={openLoadDialog}>
       Load from URL
     </Button>
-    {#if dirty}
-      <Button type="button" variant="secondary" disabled={busy} onclick={discard}>Discard changes</Button>
-    {/if}
     <p class="status" role="status" aria-live="polite" title={status}>{status}</p>
   </header>
 
@@ -261,71 +247,69 @@ function exportJson(current: AlgorithmDefinition): string {
   </Dialog>
   <LoadFromUrlDialog bind:open={loadOpen} bind:url={schemaUrl} problem={loadProblem} {busy} onload={loadTypedUrl} />
 
-  {#if definition}
-    {@const box = canvasBox(definition.nodes, null)}
-    <div class="workspace">
-      <div class="canvasArea">
-        <CanvasViewport
-          width={box.width}
-          height={box.height}
-          bind:zoom
-          onplainclick={(pressed) => (selectedLoop = loopKeyAt(pressed))}
-        >
-          <AlgorithmCanvas
-            bind:nodes={definition.nodes}
-            path={[]}
-            {definition}
-            problems={[]}
-            {zoom}
-            selectedLoop={target}
-            {highlighted}
-            {keptInputs}
-            onrename={rename}
-          />
-        </CanvasViewport>
-      </div>
-      <EditorSidebar>
-        <section class="export" aria-label="Export">
-          <Button type="button" variant="secondary" onclick={() => (exportOpen = true)}>Export JSON</Button>
-          <span class="state">{dirty ? 'Changed since opening' : 'No changes since opening'}</span>
-        </section>
-        {#if inputs}
-          <InputList
-            host={inputEntriesOf(inputs.runInputs, readers)}
-            variables={inputEntriesOf(variables, readers)}
-            highlighted={highlightedInput}
-            onhighlight={highlight}
-            nameProblem={(name) => (definition === null ? '' : inputNameProblem(name, definition.nodes, inputs))}
-            onadd={addInput}
-            onremove={(id) => (keptInputs = keptInputs.filter((kept) => kept !== id))}
-          />
-        {/if}
-        <BlockMenu {loops} {target} ontarget={(key) => (selectedLoop = key)} onadd={add} />
-      </EditorSidebar>
+  <div class="workspace">
+    <div class="canvasArea">
+      <CanvasViewport
+        bind:this={canvasViewport}
+        width={box.width}
+        height={box.height}
+        bind:zoom
+        onplainclick={(pressed) => (selectedLoop = loopKeyAt(pressed))}
+      >
+        <AlgorithmCanvas
+          bind:nodes={definition.nodes}
+          path={[]}
+          {definition}
+          problems={[]}
+          {zoom}
+          selectedLoop={target}
+          {highlighted}
+          {keptInputs}
+          onrename={rename}
+        />
+      </CanvasViewport>
     </div>
-
-    {#if exportOpen}
-      <DefinitionExportDialog
-        bind:open={exportOpen}
-        title="Export {definition.name}"
-        note="The definition, stamped with when it was exported."
-        filename="{definition.name}.json"
-        json={exportJson(definition)}
+    <EditorSidebar>
+      <ZoomControl {zoom} onreset={() => canvasViewport?.resetZoom()} />
+      <section class="export" aria-label="Export">
+        <Button type="button" variant="secondary" onclick={() => (exportOpen = true)}>Export JSON</Button>
+        <span class="state">{dirty ? 'Changed since opening' : 'No changes since opening'}</span>
+      </section>
+      <InputList
+        host={inputEntriesOf(inputs.runInputs, readers)}
+        variables={inputEntriesOf(variables, readers)}
+        highlighted={highlightedInput}
+        onhighlight={highlight}
+        nameProblem={(name) => inputNameProblem(name, definition.nodes, inputs)}
+        onadd={addInput}
+        onremove={(id) => (keptInputs = keptInputs.filter((kept) => kept !== id))}
       />
-    {/if}
-  {:else}
-    <p class="empty">Start with New algorithm, import an exported JSON file, or load one from a URL.</p>
+      <BlockMenu {loops} {target} ontarget={(key) => (selectedLoop = key)} onadd={add} />
+    </EditorSidebar>
+  </div>
+
+  {#if exportOpen}
+    <DefinitionExportDialog
+      bind:open={exportOpen}
+      title="Export {definition.name}"
+      note="The definition, stamped with when it was exported."
+      filename="{definition.name}.json"
+      json={exportJson(definition)}
+    />
   {/if}
 </main>
 
 <style>
-  /* The bar takes one thin line; the canvas runs the full width of the window below it. */
+  /* The bar takes one thin line; the canvas and the sidebar take the rest of the window. */
   .editor {
-    padding-bottom: 3rem;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
   }
   .topbar {
     box-sizing: border-box;
     display: flex;
+    flex: none;
     gap: 6px;
     align-items: center;
     height: 40px;
@@ -366,13 +350,12 @@ function exportJson(current: AlgorithmDefinition): string {
     font-size: 12px;
     color: var(--text);
   }
-  .empty {
-    padding: 1rem 12px;
-  }
   /* The canvas takes what the sidebar leaves of the window's width. */
   .workspace {
     display: flex;
+    flex: 1;
     align-items: stretch;
+    min-height: 0;
   }
   .canvasArea {
     flex: 1;

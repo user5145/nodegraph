@@ -2,7 +2,6 @@
 import { select } from 'd3-selection'
 import { type ZoomBehavior, type ZoomTransform, zoom as zoomBehavior, zoomIdentity } from 'd3-zoom'
 import { type Snippet, untrack } from 'svelte'
-import Button from '$lib/ui/Button.svelte'
 import { providePopupZoom } from '$lib/ui/popupZoom'
 import { clampedView } from './clampedView'
 import { CLICK_SLOP } from './clickSlop'
@@ -14,6 +13,7 @@ import { revealShift } from './revealShift'
 // Elements marked data-pan-surface count as background: a press anywhere else belongs to what is
 // there (a card, a pipe, a field). The canvas can't be panned past its own edges, as with scrolling.
 // A press released where it started, on anything inside, is a plain click: not a pan or a drag.
+// The zoom is shown, and reset, wherever the page chooses: it binds [zoom] and calls resetZoom.
 type Props = {
   /** The canvas's own size, in canvas pixels. */
   width: number
@@ -43,8 +43,6 @@ let press: {
   y: number
   target: Element
 } | null = null
-
-const percent = $derived(Math.round(zoom * 100))
 
 $effect(() => {
   const panZoom = zoomBehavior<HTMLDivElement, unknown>()
@@ -107,7 +105,8 @@ $effect(() => {
   if (behavior !== null) behavior.translateBy(select(viewport), 0, 0)
 })
 
-function resetZoom() {
+/** Back to 100%, around the middle of the window. */
+export function resetZoom() {
   behavior?.scaleTo(select(viewport), 1, [
     viewport.clientWidth / 2,
     viewport.clientHeight / 2,
@@ -157,19 +156,6 @@ function isBackground(target: EventTarget | null): boolean {
 }
 </script>
 
-<div class="tools">
-  <span class="hint">Scroll to zoom, drag the background to pan</span>
-  <Button
-    type="button"
-    variant="secondary"
-    aria-label="Zoom {percent}%: reset to 100%"
-    title="Reset to 100%"
-    onclick={resetZoom}
-  >
-    {percent}%
-  </Button>
-</div>
-
 <div
   class="viewport"
   class:panning
@@ -190,33 +176,13 @@ function isBackground(target: EventTarget | null): boolean {
 </div>
 
 <style>
-  /* Edge to edge: borders above and below only, the zoom readout in a strip along the top. */
-  .tools {
-    display: flex;
-    gap: 0.75rem;
-    align-items: center;
-    justify-content: flex-end;
-    padding: 0.35rem 16px;
-    border-top: 1px solid var(--border);
-  }
-  .hint {
-    font-size: 13px;
-    color: var(--text);
-  }
-  .tools :global(.ui-btn) {
-    flex: none;
-    min-width: 4.5rem;
-    padding: 0.25rem 0.7rem;
-    font-size: 13px;
-    font-variant-numeric: tabular-nums;
-  }
-  /* A fixed height, so the canvas under the cursor doesn't move as it zooms. Touch pans and pinches
-     the canvas here rather than scrolling the page. */
+  /* As tall as the space the page gives it, never its content's height, so the canvas under the
+     cursor doesn't move as it zooms. Touch pans and pinches the canvas here rather than scrolling
+     the page. */
   .viewport {
     position: relative;
     overflow: hidden;
-    height: 78vh;
-    border-block: 1px solid var(--border);
+    height: 100%;
     touch-action: none;
   }
   /* Cards set their own cursor, so only the background shows the hand. */

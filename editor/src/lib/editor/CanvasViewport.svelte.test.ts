@@ -1,31 +1,38 @@
 // @vitest-environment jsdom
-import { createRawSnippet, flushSync, mount, tick, unmount } from 'svelte'
+import { type ComponentProps, createRawSnippet, flushSync, mount, tick, unmount } from 'svelte'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import ZoomedSelect from './__fixtures__/ZoomedSelect.svelte'
 import CanvasViewport from './CanvasViewport.svelte'
 
-// The viewport around a canvas: the wheel zooms, the zoom button resets, dragging the background
-// (not a card) pans within the canvas's edges, and a press released in place is a plain click.
+// The viewport around a canvas: the wheel zooms, resetZoom puts it back at 100%, dragging the
+// background (not a card) pans within the canvas's edges, and a press released in place is a
+// plain click.
 
 let target: HTMLElement
-let component: Record<string, unknown>
+let component: {
+  resetZoom: () => void
+}
 let clicks: Element[]
+// As the page passes them: it binds zoom, so the viewport's zoom shows here.
+let props: ComponentProps<typeof CanvasViewport>
 
 beforeEach(async () => {
   target = document.createElement('div')
   document.body.appendChild(target)
   clicks = []
+  const bound = $state<ComponentProps<typeof CanvasViewport>>({
+    width: 400,
+    height: 300,
+    zoom: 1,
+    onplainclick: (pressed: Element) => clicks.push(pressed),
+    children: createRawSnippet(() => ({
+      render: () => '<div data-pan-surface class="canvas"><p class="card">a card</p></div>',
+    })),
+  })
+  props = bound
   component = mount(CanvasViewport, {
     target,
-    props: {
-      width: 400,
-      height: 300,
-      zoom: 1,
-      onplainclick: (pressed: Element) => clicks.push(pressed),
-      children: createRawSnippet(() => ({
-        render: () => '<div data-pan-surface class="canvas"><p class="card">a card</p></div>',
-      })),
-    },
+    props,
   })
   flushSync()
   // Svelte attaches wheel and pointer listeners a microtask after mounting.
@@ -41,7 +48,6 @@ afterEach(async () => {
 
 const viewport = () => target.querySelector('.viewport') as HTMLElement
 const content = () => target.querySelector('.content') as HTMLElement
-const zoomButton = () => target.querySelector('.tools button') as HTMLButtonElement
 
 describe('canvas viewport', () => {
   it('given 100%, when the wheel turns away from the user, then the canvas zooms in and the page does not scroll', () => {
@@ -56,10 +62,10 @@ describe('canvas viewport', () => {
 
     expect(wheel.defaultPrevented).toBe(true)
     expect(content().style.transform).toBe('translate(0px, 0px) scale(2)')
-    expect(zoomButton().textContent?.trim()).toBe('200%')
+    expect(props.zoom).toBe(2)
   })
 
-  it('given a zoomed canvas, when the zoom button is pressed, then it is back at 100%', () => {
+  it('given a zoomed canvas, when reset, then it is back at 100%', () => {
     viewport().dispatchEvent(
       new WheelEvent('wheel', {
         deltaY: 500,
@@ -68,13 +74,13 @@ describe('canvas viewport', () => {
       }),
     )
     flushSync()
-    expect(zoomButton().textContent?.trim()).toBe('50%')
+    expect(props.zoom).toBe(0.5)
 
-    zoomButton().click()
+    component.resetZoom()
     flushSync()
 
     expect(content().style.transform).toBe('translate(0px, 0px) scale(1)')
-    expect(zoomButton().textContent?.trim()).toBe('100%')
+    expect(props.zoom).toBe(1)
   })
 
   it('given the mouse down on the background, when dragged, then the canvas follows the mouse', () => {
