@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use crate::{vo, InputValueDto};
+use crate::{vo, HostDynamicInput, InputValueDto};
 use vo::*;
 
 pub struct VariableDto {
@@ -74,8 +74,6 @@ pub enum NodeKindDto {
         expected_inputs: Vec<InputId>,
         /// contains both static and dynamic inputs,
         /// all dynamic inputs get pre calculated, a loop is detected
-        /// #[serde(skip)]
-        lambda: Box<fn(inputs: HashMap<InputId, InputValueDto>) -> InputValueDto>,
         /// mock function to test in the web editor
         mock_wasm_base64: String,
         mock_wasm_hash: String

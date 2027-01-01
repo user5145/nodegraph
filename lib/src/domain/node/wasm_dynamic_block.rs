@@ -1,17 +1,23 @@
-use wasmi::{Config, Engine, EnforcedLimits, Linker, Module, Store, StoreLimits, StoreLimitsBuilder, Val};
+use crate::InputId;
+use crate::vo::NodeResult;
+use crate::wasm_service::WasmService;
+use super::block_input::BlockInput;
+use super::block_trait::BlockTrait;
 
-struct WasmDynamicBlock {
-    wasm_runtime: WasmService
+/// Also stands in for a host block when the run mocks the host, running its mock Wasm instead.
+pub(crate) struct WasmDynamicBlock {
+    expected_inputs: Vec<InputId>,
+    wasm_runtime: WasmService,
 }
 
 impl WasmDynamicBlock {
-    pub fn new(wasm_runtime: WasmS) -> Self {
-        wasm_runtime: WasmService::new()
+    pub(crate) fn new(expected_inputs: Vec<InputId>, wasm_runtime: WasmService) -> Self {
+        Self { expected_inputs, wasm_runtime }
     }
 }
 
 impl BlockTrait for WasmDynamicBlock {
-    fn run(&self, inputs: HashMap<InputId, InputValue>) -> Output {
-
+    fn run(&self, inputs: &[BlockInput]) -> NodeResult {
+        todo!()
     }
 }

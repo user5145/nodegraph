@@ -4,7 +4,7 @@ mod domain;
 mod wasm_service;
 
 pub use api::*;
-pub use vo::InputId;
+pub use vo::*;
 
 pub fn greeting() -> &'static str {
     "Hello, world!"

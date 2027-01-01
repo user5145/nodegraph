@@ -1,5 +1,6 @@
-use std::collections::HashMap;
+use crate::vo::NodeResult;
+use super::block_input::BlockInput;
 
-trait BlockTrait {
-    fn run(&self, inputs: HashMap<InputId, InputValue>) -> Output;
+pub(crate) trait BlockTrait {
+    fn run(&self, inputs: &[BlockInput]) -> NodeResult;
 }

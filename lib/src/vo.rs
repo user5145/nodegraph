@@ -78,9 +78,12 @@ pub struct CandidateRun {
     pub steps: Vec<Step>,
 }
 
+/// One run of a repeat loop: its number (1…n), the loop's variables as the run left them, and its
+/// steps.
 #[derive(Debug, Clone, PartialEq)]
 pub struct IterationRun {
-    pub loop_value: f64,
+    pub number: u32,
+    pub variables: HashMap<InputId, InputValueDto>,
     pub steps: Vec<Step>,
 }
 
