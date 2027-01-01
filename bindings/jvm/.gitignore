@@ -1,0 +1,5 @@
+/target
+/uniffi-bindgen/target
+/build
+/.gradle
+/.kotlin

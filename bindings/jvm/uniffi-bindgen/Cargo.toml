@@ -1,0 +1,12 @@
+[package]
+name = "uniffi-bindgen"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# UniFFI's Kotlin generator, which the Gradle build runs on the native library. A crate of its own,
+# so the generator's dependencies stay out of that library.
+[dependencies]
+# pinned exactly: the same UniFFI version the library is built with; uniffi 0.31.2 source,
+# `uniffi_bindgen_main` exists only with the `cli` feature
+uniffi = { version = "=0.31.2", features = ["cli"] }

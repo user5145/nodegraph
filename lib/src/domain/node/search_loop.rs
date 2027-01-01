@@ -51,12 +51,12 @@ impl SearchLoop {
                 }
                 Err(halt) if halt.is_out_of_range() => NodeResult::OutOfRange { reason: halt.reason() },
                 Err(halt) => {
-                    runs.push(CandidateRun { number, won: false, result: halt.result.clone(), steps: run.into_steps() });
+                    runs.push(CandidateRun { number: i64::from(number), won: false, result: halt.result.clone(), steps: run.into_steps() });
                     let result = NodeResult::Error { reason: format!("candidate {number} › {}", halt.reason()) };
                     return self.outcome(name, result, HashMap::new(), runs);
                 }
             };
-            runs.push(CandidateRun { number, won: false, result, steps: run.into_steps() });
+            runs.push(CandidateRun { number: i64::from(number), won: false, result, steps: run.into_steps() });
         }
         let Some((winner, score, exports)) = best else {
             let result = NodeResult::OutOfRange { reason: "no candidate is possible".to_string() };

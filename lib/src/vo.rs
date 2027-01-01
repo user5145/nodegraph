@@ -131,7 +131,7 @@ pub enum ValidationStatus {
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 pub struct CandidateRun {
-    pub number: u32,
+    pub number: i64,
     pub won: bool,
     pub result: NodeResult,
     pub steps: Vec<Step>,
@@ -141,7 +141,7 @@ pub struct CandidateRun {
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 pub struct IterationRun {
-    pub number: u32,
+    pub number: i64,
     pub variables: HashMap<InputId, InputValueDto>,
     pub steps: Vec<Step>,
 }

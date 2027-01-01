@@ -36,7 +36,7 @@ impl RepeatLoop {
                 .and_then(|()| self.stops(&run, around))
                 .and_then(|stops| if stops { self.exports(&run, around).map(Some) } else { Ok(None) });
             let end = run.variables_of(&self.end_version);
-            runs.push(IterationRun { number, variables: (*end).clone(), steps: run.into_steps() });
+            runs.push(IterationRun { number: i64::from(number), variables: (*end).clone(), steps: run.into_steps() });
             match ended {
                 Ok(Some(exports)) => {
                     let result = NodeResult::Success(InputValueDto::NumberValue(f64::from(number)));

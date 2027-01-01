@@ -1,0 +1,22 @@
+{
+  "nodes": [
+    {
+      "name": "sum",
+      "type": { "kind": "Sum", "unitLabel": "" },
+      "input": ["a", "b"],
+      "uiPosX": 0,
+      "uiPosY": 0,
+      "minWidth": 0,
+      "minHeight": 0
+    },
+    {
+      "name": "double",
+      "type": { "kind": "HostDynamicBlock", "expectedInputs": [], "mockWasm": "AGFzbQEAAAABBgFgAXwBfAMCAQAHDQEJY2FsY3VsYXRlAAAKEAEOACAARAAAAAAAAABAogs=", "mockWasmHash": "" },
+      "input": ["sum"],
+      "uiPosX": 0,
+      "uiPosY": 0,
+      "minWidth": 0,
+      "minHeight": 0
+    }
+  ]
+}
