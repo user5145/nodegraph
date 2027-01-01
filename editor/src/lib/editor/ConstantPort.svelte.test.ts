@@ -127,6 +127,7 @@ describe('a constant in a row', () => {
     await tick()
 
     expect(removed).toBe(1)
-    expect(popup()).toBeNull()
+    // bits-ui takes the popup off the page once its closing animation ends, which jsdom never runs.
+    expect(popup()?.getAttribute('data-state')).toBe('closed')
   })
 })

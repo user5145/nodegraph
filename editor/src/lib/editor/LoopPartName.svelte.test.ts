@@ -136,6 +136,11 @@ describe('a loop variable name', () => {
     expect(renamed).toEqual([
       'owed',
     ])
-    expect(document.querySelector('[aria-label="Variable balance of savings"]')).toBeNull()
+    // bits-ui takes the popup off the page once its closing animation ends, which jsdom never runs.
+    expect(
+      document
+        .querySelector('[aria-label="Variable balance of savings"]')
+        ?.getAttribute('data-state'),
+    ).toBe('closed')
   })
 })
