@@ -1,0 +1,9 @@
+# ubrn docs: https://jhugman.github.io/uniffi-bindgen-react-native/reference/config-yaml.html
+# "`ts` is the directory where the Typescript bindings are generated, and where the built `.wasm` is
+# staged beside them."
+rust:
+  directory: .
+  manifestPath: Cargo.toml
+
+wasm2:
+  ts: generated

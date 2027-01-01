@@ -1,0 +1,29 @@
+[package]
+name = "nodegraph-js"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+# cdylib is the .wasm that ubrn generates the TypeScript from; lib lets `cargo test` build it natively.
+crate-type = ["lib", "cdylib"]
+
+[dependencies]
+nodegraph = { path = "../../lib", features = ["uniffi"] }
+
+# pinned exactly: the uniffi-bindgen-react-native version in package.json generates for this one
+uniffi = "=0.31.2"
+
+# error messages
+thiserror = "2.0.27"
+
+# sane macros
+derive_more = { version = "2.1.1", features = ["deref"] }
+
+# ubrn docs: https://jhugman.github.io/uniffi-bindgen-react-native/reference/wasm2/reference.html
+# "`uniffi-runtime-wasm` supplies `__ubrn_alloc`, `__ubrn_free` and a panic hook, all of which the
+# player calls and none of which JavaScript can provide. `wasm-unstable-single-threaded` drops
+# UniFFI's `Send + Sync` requirement on exported objects, which wasm32 cannot satisfy"
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+uniffi-runtime-wasm = "=0.31.0-8"
+uniffi_core = { version = "=0.31.2", features = ["wasm-unstable-single-threaded"] }

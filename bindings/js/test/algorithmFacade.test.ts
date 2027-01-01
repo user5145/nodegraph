@@ -1,0 +1,311 @@
+import { describe, expect, it } from 'vitest'
+import {
+  AlgorithmFacade,
+  type AlgorithmNodeDto,
+  BreakCondition,
+  type HostLambda,
+  type InputId,
+  InputValueDto,
+  NodeKindDto,
+  type RunOutcome,
+  RunOutcome_Tags,
+  ValidationStatus_Tags,
+} from '../generated/index'
+
+const MAX_LOOP_RUNS = 100
+
+/** Doubles its one input; Wasm text, which the library compiles like Wasm bytes. */
+const DOUBLE_WAT = new TextEncoder().encode(
+  '(module (func (export "calculate") (param f64) (result f64) local.get 0 f64.const 2 f64.mul))',
+).buffer
+
+const noVariables = new Map<InputId, InputValueDto>()
+const noLambdas = new Map<InputId, HostLambda>()
+
+const number = (value: number) => new InputValueDto.NumberValue(value)
+
+const node = (name: string, kind: NodeKindDto, input: string[] = []): AlgorithmNodeDto => ({
+  name,
+  kind,
+  input,
+  uiPosX: 0,
+  uiPosY: 0,
+  minWidth: 0,
+  minHeight: 0,
+})
+
+const constant = (name: string, value: number) =>
+  node(
+    name,
+    new NodeKindDto.Constant({
+      value,
+      unitLabel: '',
+    }),
+  )
+
+const sum = (name: string, input: string[]) =>
+  node(
+    name,
+    new NodeKindDto.Sum({
+      unitLabel: '',
+    }),
+    input,
+  )
+
+const wasmBlock = (name: string, input: string[]) =>
+  node(
+    name,
+    new NodeKindDto.WasmDynamicBlock({
+      expectedInputs: [],
+      calculateWasm: DOUBLE_WAT,
+      wasmHash: '',
+    }),
+    input,
+  )
+
+const hostBlock = (name: string, input: string[]) =>
+  node(
+    name,
+    new NodeKindDto.HostDynamicBlock({
+      expectedInputs: [],
+      mockWasm: DOUBLE_WAT,
+      mockWasmHash: '',
+    }),
+    input,
+  )
+
+/** A repeat loop adding one to its variable `i` each run, stopping once `i` reaches `stopAt`. */
+const countingLoop = (stopAt: number) =>
+  node(
+    'count',
+    new NodeKindDto.RepeatLoop({
+      variables: new Map([
+        [
+          'i',
+          number(0),
+        ],
+      ]),
+      breakWhen: [
+        {
+          condition: BreakCondition.AtLeast,
+          inputId: 'count.i',
+          comparedTo: 'limit',
+        },
+      ],
+      nodes: [
+        constant('one', 1),
+        constant('limit', stopAt),
+        sum('next', [
+          'count.i',
+          'one',
+        ]),
+        node(
+          'step',
+          new NodeKindDto.ChangeVariable({
+            variables: new Map([
+              [
+                'count.i',
+                'next',
+              ],
+            ]),
+          }),
+          [
+            'next',
+          ],
+        ),
+      ],
+      outputs: [
+        {
+          name: 'total',
+          from: 'step',
+        },
+      ],
+    }),
+  )
+
+const run = (
+  nodes: AlgorithmNodeDto[],
+  variables = noVariables,
+  lambdas = noLambdas,
+  mockHost = false,
+): RunOutcome =>
+  new AlgorithmFacade(MAX_LOOP_RUNS).run(
+    {
+      nodes,
+    },
+    variables,
+    lambdas,
+    mockHost,
+  )
+
+const blockValue = (outcome: RunOutcome, name: string) =>
+  outcome.tag === RunOutcome_Tags.Completed ? outcome.inner.values.get(name)?.inner[0] : undefined
+
+const reasonOf = (outcome: RunOutcome) =>
+  outcome.tag === RunOutcome_Tags.Stopped ? outcome.inner.reason : undefined
+
+describe('AlgorithmFacade', () => {
+  it('given two constants and their sum, when run, then it completes with the total', () => {
+    // given
+    const nodes = [
+      constant('a', 2),
+      constant('b', 3),
+      sum('total', [
+        'a',
+        'b',
+      ]),
+    ]
+
+    // when
+    const outcome = run(nodes)
+
+    // then
+    expect(blockValue(outcome, 'total')).toBe(5)
+  })
+
+  it('given a repeat loop, when run, then it runs until a stop rule holds', () => {
+    // given
+    const nodes = [
+      countingLoop(3),
+      sum('result', [
+        'count.total',
+      ]),
+    ]
+
+    // when
+    const outcome = run(nodes)
+
+    // then
+    expect(blockValue(outcome, 'result')).toBe(3)
+  })
+
+  it('given a Wasm block, when run, then its calculate gives the value', () => {
+    // given
+    const nodes = [
+      constant('half', 21),
+      wasmBlock('double', [
+        'half',
+      ]),
+    ]
+
+    // when
+    const outcome = run(nodes)
+
+    // then
+    expect(blockValue(outcome, 'double')).toBe(42)
+  })
+
+  it('given a host block, when run, then its JavaScript lambda gets its inputs and the variables', () => {
+    // given
+    const nodes = [
+      constant('base', 10),
+      hostBlock('lambda', [
+        'base',
+      ]),
+    ]
+    const baseTimesRate: HostLambda = {
+      calculate: (inputs) =>
+        number((inputs.get('base')?.inner[0] ?? 0) * (inputs.get('rate')?.inner[0] ?? 0)),
+    }
+
+    // when
+    const outcome = run(
+      nodes,
+      new Map([
+        [
+          'rate',
+          number(3),
+        ],
+      ]),
+      new Map([
+        [
+          'lambda',
+          baseTimesRate,
+        ],
+      ]),
+    )
+
+    // then
+    expect(blockValue(outcome, 'lambda')).toBe(30)
+  })
+
+  it('given a JavaScript lambda that throws, when run, then the run stops with what it threw', () => {
+    // given
+    const nodes = [
+      hostBlock('lambda', []),
+    ]
+    const failing: HostLambda = {
+      calculate: () => {
+        throw new Error('the weather service timed out')
+      },
+    }
+
+    // when
+    const outcome = run(
+      nodes,
+      noVariables,
+      new Map([
+        [
+          'lambda',
+          failing,
+        ],
+      ]),
+    )
+
+    // then
+    expect(reasonOf(outcome)).toContain('lambda: its lambda failed:')
+    expect(reasonOf(outcome)).toContain('the weather service timed out')
+  })
+
+  it('given a mocked host, when a host block runs, then its mock Wasm stands in', () => {
+    // given
+    const nodes = [
+      constant('half', 21),
+      hostBlock('lambda', [
+        'half',
+      ]),
+    ]
+
+    // when
+    const outcome = run(nodes, noVariables, noLambdas, true)
+
+    // then
+    expect(blockValue(outcome, 'lambda')).toBe(42)
+  })
+
+  it('given a valid definition, when validated, then it is ok', () => {
+    // given
+    const nodes = [
+      constant('a', 2),
+      sum('total', [
+        'a',
+      ]),
+    ]
+
+    // when
+    const status = new AlgorithmFacade(MAX_LOOP_RUNS).validate({
+      nodes,
+    })
+
+    // then
+    expect(status.tag).toBe(ValidationStatus_Tags.Ok)
+  })
+
+  it('given a loop limit that is not a whole u32, when the facade is made, then it throws', () => {
+    // given
+    const limits = [
+      -1,
+      1.5,
+      Number.NaN,
+      2 ** 32,
+    ]
+
+    // when
+    const attempts = limits.map((limit) => () => new AlgorithmFacade(limit))
+
+    // then
+    for (const attempt of attempts) {
+      expect(attempt).toThrow(/maxLoopRuns must be a whole number from 0 to 4294967295/)
+    }
+  })
+})
