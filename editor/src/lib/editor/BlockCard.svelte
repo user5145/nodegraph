@@ -366,7 +366,7 @@ async function stopRename(refocus: boolean) {
     {#if change}
       <div class="row" style:height="{CARD.row}px">
         <span class="label">set</span>
-        <span class="source">
+        <span class="source set-variable">
           <!-- Made anew after each variable added, so it shows its placeholder again. -->
           {#key Object.keys(change.variables).length}
             <Select
@@ -428,7 +428,7 @@ async function stopRename(refocus: boolean) {
   <div class="row" style:height="{CARD.row}px">
     <span></span>
     <span class="source">
-      <Button type="button" variant="secondary" onclick={addVariable}>Add a variable</Button>
+      <Button type="button" variant="secondary" class="add-variable" onclick={addVariable}>Add a variable</Button>
     </span>
   </div>
 {/snippet}
@@ -624,11 +624,38 @@ async function stopRename(refocus: boolean) {
     background: var(--accent-bg);
   }
   /* The spare row: a free port to connect a new input to, not an input yet. */
+  /* One line across the column, not a label-and-source grid. */
   .row.heading {
+    display: block;
     margin: 0;
+    overflow: hidden;
     font-size: 11px;
     line-height: 32px;
     color: var(--text-h);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .source > :global(.ui-btn.add-variable) {
+    flex: none;
+    padding: 0.2rem 0.7rem;
+    font-size: 12px;
+  }
+  /* Card-sized, like a row's source picker: the shared Select is a page form's size otherwise. */
+  .set-variable :global(.ui-select) {
+    box-sizing: border-box;
+    gap: 4px;
+    min-width: 0;
+    height: 26px;
+    min-height: 26px;
+    padding: 0 6px;
+    border-radius: 6px;
+    font-family: var(--mono);
+    font-size: 12px;
+  }
+  .set-variable :global(.ui-select__value) {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
   }
   .row.spare .port {
     border-style: dashed;

@@ -8,7 +8,7 @@ type Props = {
 let { children }: Props = $props()
 </script>
 
-<aside class="sidebar" aria-label="Inputs and blocks">
+<aside class="sidebar" aria-label="Export, inputs and blocks">
   <div class="body">
     {@render children()}
   </div>
