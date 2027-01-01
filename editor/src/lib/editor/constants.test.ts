@@ -57,7 +57,7 @@ describe('adding a constant to a row', () => {
       ]),
     ]
 
-    expect(freeBlockName('Constant', nodes, scopeOfTop(nodes))).toBe('constant3')
+    expect(freeBlockName('Constant', nodes, scopeOfTop(nodes), nodes)).toBe('constant3')
   })
 })
 

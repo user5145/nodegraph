@@ -88,9 +88,18 @@ describe('what a new block is called', () => {
       ],
     }
 
-    expect(freeBlockName('Threshold', nodes, scope)).toBe('threshold4')
-    expect(freeBlockName('RepeatLoop', nodes, scope)).toBe('repeat1')
-    expect(freeBlockName('ChangeVariable', nodes, scope)).toBe('change1')
+    expect(freeBlockName('Threshold', nodes, scope, nodes)).toBe('threshold4')
+    expect(freeBlockName('RepeatLoop', nodes, scope, nodes)).toBe('repeat1')
+    expect(freeBlockName('ChangeVariable', nodes, scope, nodes)).toBe('change1')
+  })
+
+  it('given a block of the next free name on another canvas, when a block is added, then it takes the number after it', () => {
+    const definition = savingsDefinition()
+    const savings = definition.nodes[0].type
+    if (savings.kind !== 'RepeatLoop') throw new Error('fixture changed')
+    savings.nodes.push(lambda('sum1', []))
+
+    expect(addBlock(definition, [], 'Sum', [])).toBe('sum2')
   })
 })
 

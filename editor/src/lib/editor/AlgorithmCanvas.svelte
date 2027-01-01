@@ -83,7 +83,7 @@ const ownVariables = $derived(
     : [],
 )
 // Done here, where the blocks are owned: a constant is one of them.
-const ports = $derived(constantPortsOf(nodes, loopKind, scope))
+const ports = $derived(constantPortsOf(nodes, loopKind, scope, definition.nodes))
 const byName = $derived(
   new Map(
     nodes.map((node) => [
@@ -211,7 +211,7 @@ function removeLabel(place: EdgePlace): string {
 
 function connectHere(place: EdgePlace, id: string) {
   if (loopKind === null) return
-  connectEdge(loopKind, place, id, scope)
+  connectEdge(loopKind, place, id, scope, definition.nodes)
   dropUnreadConstants(nodes, loopKind)
 }
 
@@ -291,7 +291,7 @@ function remove(index: number) {
                 variables={ownVariables}
                 label="{loop?.name} {edgeRow.label}"
                 compared={ports.named(rule.comparedTo)?.value ?? null}
-                oncompare={(value) => compareWithNumber(nodes, rule, value, scope)}
+                oncompare={(value) => compareWithNumber(nodes, rule, value, scope, definition.nodes)}
                 onremove={() => connectHere(edgeRow.place, '')}
               />
             {:else if edgeRow.place.kind === 'newStopRule'}
@@ -348,7 +348,7 @@ function remove(index: number) {
       {highlighted}
       {keptInputs}
       pipeHandle={(id, output) => pipeDrag(block.name, id, output)}
-      nameProblem={(name) => renameProblem(name, block.name, nodes, scope)}
+      nameProblem={(name) => renameProblem(name, block.name, nodes, scope, definition.nodes)}
       {ports}
       {onrename}
       ondelete={() => remove(index)}

@@ -1,4 +1,8 @@
-import { type BlockKind, BreakCondition } from '$lib/editor/algorithmDefinition'
+import {
+  type AlgorithmBlock,
+  type BlockKind,
+  BreakCondition,
+} from '$lib/editor/algorithmDefinition'
 import { compareWithNumber } from './compareWithNumber'
 import type { EdgePlace } from './edgeRowsOf'
 import { isLoop } from './isLoop'
@@ -11,9 +15,16 @@ import type { Scope } from './scopeOf'
  * stop rule or an output altogether. A new output is named after the block it reads, numbered when
  * that name is taken; a block already among the outputs isn't added twice. A new stop rule starts
  * as "more than 0", compared with a new constant inside the loop, free in [scope], the scope of the
- * loop's canvas; both are set on its row.
+ * loop's canvas, and anywhere in the definition whose top level is [everywhere]; both are set on
+ * its row.
  */
-export function connectEdge(loop: BlockKind, place: EdgePlace, id: string, scope: Scope): void {
+export function connectEdge(
+  loop: BlockKind,
+  place: EdgePlace,
+  id: string,
+  scope: Scope,
+  everywhere: AlgorithmBlock[],
+): void {
   if (!isLoop(loop)) return
   switch (place.kind) {
     case 'stopRule':
@@ -29,7 +40,7 @@ export function connectEdge(loop: BlockKind, place: EdgePlace, id: string, scope
         comparedTo: '',
       })
       // The rule as stored in the loop, not the object it was made from.
-      compareWithNumber(loop.nodes, loop.breakWhen[loop.breakWhen.length - 1], 0, scope)
+      compareWithNumber(loop.nodes, loop.breakWhen[loop.breakWhen.length - 1], 0, scope, everywhere)
       return
     case 'bestOutput':
       if (loop.kind === 'SearchLoop') loop.bestOutput = id

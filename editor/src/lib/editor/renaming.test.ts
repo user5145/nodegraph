@@ -357,12 +357,52 @@ describe("names for a loop's variables and outputs", () => {
 })
 
 describe('which names a rename can take', () => {
+  it("given a name a search loop around provides to its blocks, when checked inside a loop in it, then it is refused: that block would take the search's slot over", () => {
+    const pick = newBlock('SearchLoop', 'pick', 0, 0)
+    if (pick.type.kind !== 'SearchLoop') throw new Error('a search loop')
+    pick.type.candidates = {
+      kind: 'Listed',
+      candidates: [
+        {
+          id: '1',
+          inputs: {
+            fat: 'lowFat',
+          },
+        },
+      ],
+    }
+    const inner = repeatLoop('inner', [
+      lambda('seen', []),
+    ])
+    pick.type.nodes.push(inner)
+    const definition = {
+      name: 'test',
+      nodes: [
+        pick,
+      ],
+    }
+    const path = [
+      'pick',
+      'inner',
+    ]
+
+    expect(
+      renameProblem(
+        'fat',
+        'seen',
+        loopOf(inner).nodes,
+        scopeOf(definition, path),
+        definition.nodes,
+      ),
+    ).toBe('fat is a value around the loop: a block of that name here would take over its reads.')
+  })
+
   const definition = savingsDefinition()
   const inside = loopOf(named(definition.nodes, 'savings')).nodes
   const scope = scopeOf(definition, [
     'savings',
   ])
-  const problem = (name: string) => renameProblem(name, 'interest', inside, scope)
+  const problem = (name: string) => renameProblem(name, 'interest', inside, scope, definition.nodes)
 
   it('given the same name or a free one, when checked, then there is no problem', () => {
     expect(problem('interest')).toBe('')
@@ -375,10 +415,22 @@ describe('which names a rename can take', () => {
     expect(problem('2fast')).toMatch(/^A name is letters/)
   })
 
-  it('given a name the canvas reads around the loop or from the host, when checked, then it is refused', () => {
-    expect(problem('report')).toBe(
-      'report is a block around the loop: a block of that name here would take over its reads.',
+  it('given a name a block on another canvas has, a constant too, when checked, then it is refused and says where that block is', () => {
+    const nested = savingsDefinition()
+    loopOf(nested.nodes[0]).nodes.push(
+      repeatLoop('check', [
+        lambda('seen', []),
+      ]),
     )
+    const renamingReport = (name: string) =>
+      renameProblem(name, 'report', nested.nodes, scopeOf(nested, []), nested.nodes)
+
+    expect(problem('report')).toBe('A block at the top level is already named report.')
+    expect(renamingReport('goal')).toBe('A block inside savings is already named goal.')
+    expect(renamingReport('seen')).toBe('A block inside savings › check is already named seen.')
+  })
+
+  it('given a name the canvas reads from the host, when checked, then it is refused', () => {
     expect(problem('rate')).toBe(
       'rate is passed in by the host: a block of that name would take over its reads.',
     )

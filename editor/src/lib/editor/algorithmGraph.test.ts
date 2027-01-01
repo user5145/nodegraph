@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { AlgorithmBlock } from '$lib/editor/algorithmDefinition'
 import {
   changeVariable,
+  constant,
   lambda,
   savingsDefinition,
   threshold,
@@ -413,6 +414,7 @@ describe('inner edge', () => {
       },
       'yield',
       insideSavings(),
+      savingsDefinition().nodes,
     )
 
     expect(search.kind === 'SearchLoop' && search.bestOutput).toBe('yield')
@@ -427,8 +429,8 @@ describe('inner edge', () => {
       kind: 'newStopRule' as const,
     }
 
-    connectEdge(loop, newRule, 'nextBalance', insideSavings())
-    connectEdge(loop, newRule, 'savings.balance', insideSavings())
+    connectEdge(loop, newRule, 'nextBalance', insideSavings(), savingsDefinition().nodes)
+    connectEdge(loop, newRule, 'savings.balance', insideSavings(), savingsDefinition().nodes)
     connectEdge(
       loop,
       {
@@ -437,6 +439,7 @@ describe('inner edge', () => {
       },
       '',
       insideSavings(),
+      savingsDefinition().nodes,
     )
 
     expect(loop.breakWhen).toEqual([
@@ -456,7 +459,13 @@ describe('inner edge', () => {
   it('given a rule comparing with a constant, when a number is typed, then the constant takes it', () => {
     const loop = savingsLoop()
 
-    compareWithNumber(loop.nodes, loop.breakWhen[0], 5000, insideSavings())
+    compareWithNumber(
+      loop.nodes,
+      loop.breakWhen[0],
+      5000,
+      insideSavings(),
+      savingsDefinition().nodes,
+    )
 
     expect(loop.breakWhen[0].comparedTo).toBe('goal')
     expect(loop.nodes.find((node) => node.name === 'goal')?.type).toMatchObject({
@@ -464,11 +473,31 @@ describe('inner edge', () => {
     })
   })
 
+  it('given a constant of the next free name on another canvas, when a rule gets a new constant, then the constant takes the number after it', () => {
+    const definition = savingsDefinition()
+    definition.nodes.push(constant('constant1', 3))
+    const savings = definition.nodes[0].type
+    if (savings.kind !== 'RepeatLoop') throw new Error('fixture changed')
+    savings.breakWhen[0].comparedTo = 'nextMonth'
+
+    compareWithNumber(
+      savings.nodes,
+      savings.breakWhen[0],
+      12,
+      scopeOf(definition, [
+        'savings',
+      ]),
+      definition.nodes,
+    )
+
+    expect(savings.breakWhen[0].comparedTo).toBe('constant2')
+  })
+
   it('given a rule comparing with a block, when a number is typed, then it compares with a new constant of that number instead', () => {
     const loop = savingsLoop()
     loop.breakWhen[0].comparedTo = 'nextMonth'
 
-    compareWithNumber(loop.nodes, loop.breakWhen[0], 12, insideSavings())
+    compareWithNumber(loop.nodes, loop.breakWhen[0], 12, insideSavings(), savingsDefinition().nodes)
 
     expect(loop.breakWhen[0].comparedTo).toBe('constant1')
     expect(loop.nodes.find((node) => node.name === 'constant1')?.type).toMatchObject({
@@ -484,8 +513,8 @@ describe('inner edge', () => {
       kind: 'newOutput' as const,
     }
 
-    connectEdge(loop, newOutput, 'bonus', insideSavings())
-    connectEdge(loop, newOutput, 'bonus', insideSavings())
+    connectEdge(loop, newOutput, 'bonus', insideSavings(), savingsDefinition().nodes)
+    connectEdge(loop, newOutput, 'bonus', insideSavings(), savingsDefinition().nodes)
 
     expect(loop.outputs.map((output) => `${output.name}=${output.from}`)).toEqual([
       'nextBalance=carry',
@@ -499,7 +528,7 @@ describe('inner edge', () => {
       kind: 'newOutput' as const,
     }
 
-    connectEdge(loop, newOutput, 'check.nextBalance', insideSavings())
+    connectEdge(loop, newOutput, 'check.nextBalance', insideSavings(), savingsDefinition().nodes)
 
     expect(loop.outputs.at(-1)).toEqual({
       name: 'nextBalance2',
@@ -518,6 +547,7 @@ describe('inner edge', () => {
       },
       '',
       insideSavings(),
+      savingsDefinition().nodes,
     )
 
     expect(loop.outputs).toEqual([])

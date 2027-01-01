@@ -9,8 +9,8 @@ import { scopeOf } from './scopeOf'
 import { wireRangeConstants } from './wireRangeConstants'
 
 /**
- * Adds a new block of [kind] to the canvas at [path] (loop names from the top level), under a free
- * name and at the first free spot in that canvas's top row. [kept] are the host inputs the editor
+ * Adds a new block of [kind] to the canvas at [path] (loop names from the top level), under a name
+ * no block in the definition has, and at the first free spot in that canvas's top row. [kept] are the host inputs the editor
  * lists, read or not, which the name keeps clear of too. A new search loop comes with constants for
  * its range. Returns its block key, or '' when the path leads to no canvas.
  */
@@ -24,7 +24,7 @@ export function addBlock(
   if (levels.length !== path.length + 1) return ''
   const { nodes, loop } = levels[levels.length - 1]
   const scope = scopeOf(definition, path, kept)
-  const name = freeBlockName(kind, nodes, scope)
+  const name = freeBlockName(kind, nodes, scope, definition.nodes)
   const block = newBlock(kind, name, 0, 0)
   const cards = canvasBox(nodes, loop).cards
   const spot = freeSpot(
@@ -49,6 +49,6 @@ export function addBlock(
     uiPosY: spot.y,
   })
   // The block as stored on the canvas, not the copy it was made from.
-  wireRangeConstants(nodes, nodes[nodes.length - 1], scope)
+  wireRangeConstants(nodes, nodes[nodes.length - 1], scope, definition.nodes)
   return blockKey(path, name)
 }
