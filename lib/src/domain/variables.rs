@@ -5,7 +5,7 @@ use crate::{InputId, InputValueDto, VariableDto};
 
 /// One copy of the variables. A change never edits a copy, it makes a new one: nodes on other
 /// pipes keep reading the values they had.
-#[derive(Debug, Clone, PartialEq, Deref)]
+#[derive(Debug, Clone, Default, PartialEq, Deref)]
 pub(crate) struct Variables(HashMap<InputId, InputValueDto>);
 
 impl Variables {

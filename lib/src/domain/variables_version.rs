@@ -16,3 +16,15 @@ pub(crate) enum VariablesVersion {
     /// leave the loop: only its outputs do.
     LoopRunStart(InputId),
 }
+
+impl VariablesVersion {
+    /// As a problem names it.
+    pub(crate) fn description(&self) -> String {
+        match self {
+            Self::Any => "any copy".to_string(),
+            Self::Initial => "the run's variables".to_string(),
+            Self::ChangedBy(change) => format!("the copy {} made", change.as_str()),
+            Self::LoopRunStart(loop_name) => format!("the copy a run of {} starts from", loop_name.as_str()),
+        }
+    }
+}

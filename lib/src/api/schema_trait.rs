@@ -80,10 +80,10 @@ pub enum NodeKindDto {
         mock_wasm_hash: String
     },
 
-    /// Runs `nodes` once per candidate and keeps the candidate with the best `score`. Every
-    /// candidate sees the variables of the loops around it as they were when the search began.
-    /// Inside, `candidate` is the candidate's number (1…n). Outside, only the winner's `outputs`
-    /// are readable, plus `<loop>.winner` and, for a range, `<loop>.<range id>`.
+    /// Runs `nodes` once per candidate and keeps the candidate with the best `best_output`. Every
+    /// candidate sees the variables the loop received as they were when the search began. Inside,
+    /// `candidate` is the candidate's range value, or for listed candidates its number (1…n).
+    /// Outside, only the winner's `outputs` are readable, plus `<loop>.winner`: its `candidate`.
     SearchLoop {
         compare_by: CompareBy,
         best_output: InputId,
@@ -132,7 +132,8 @@ pub enum CandidatesDto {
         candidates: Vec<CandidateDto>,
     },
 
-    /// One candidate per value of the range; the loop's inputs are shared by all of them.
+    /// One candidate per value of the range, read inside as `candidate`; start, end and interval
+    /// are read around the loop when it starts.
     Ranged{
         start: InputId,
         end: InputId,
@@ -147,8 +148,8 @@ pub struct CandidateDto {
     pub inputs: HashMap<InputId, InputId>,
 }
 
-/// Stops a repeat loop after a run: `input_id`, a block (or a loop output) inside the loop or one
-/// of the loop's variables as that run updated it, compared by `condition` with `value`.
+/// Stops a repeat loop after a run: the value of `input_id` compared by `condition` with the value
+/// of `compared_to`. A variable is read as that run left it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct BreakRuleDto {
     pub condition: BreakCondition,

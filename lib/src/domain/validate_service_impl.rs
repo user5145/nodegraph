@@ -10,9 +10,9 @@ pub(crate) struct ValidateServiceImpl {
 }
 
 impl ValidateServiceImpl {
-    pub(crate) fn new() -> Self {
+    pub(crate) fn new(max_loop_runs: u32) -> Self {
         Self {
-            factory: AlgorithmAggRootFactory::new(),
+            factory: AlgorithmAggRootFactory::new(max_loop_runs),
         }
     }
 }

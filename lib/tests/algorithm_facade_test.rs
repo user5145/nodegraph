@@ -1,0 +1,473 @@
+use std::collections::HashMap;
+
+use nodegraph::{
+    AlgorithmDto, AlgorithmFacade, AlgorithmFacadeImpl, AlgorithmNodeDto, AlgorithmParamsDto, AxisDto, AxisId, BreakCondition,
+    BreakRuleDto, CandidateDto, CandidatesDto, CompareBy, InputId, InputValueDto, Interpolation, NodeKindDto, OutOfRangePolicy,
+    OutputDto, PointDto, PointValue, RunOutcome, Step, ValidationStatus,
+};
+
+const MAX_LOOP_RUNS: u32 = 100;
+
+fn id(name: &str) -> InputId {
+    InputId::new(name)
+}
+
+fn node(name: &str, kind: NodeKindDto, input: &[&str]) -> AlgorithmNodeDto {
+    AlgorithmNodeDto {
+        name: id(name),
+        kind,
+        input: input.iter().map(|read| id(read)).collect(),
+        ui_pos_x: 0.0,
+        ui_pos_y: 0.0,
+        min_width: 0.0,
+        min_height: 0.0,
+    }
+}
+
+fn constant(name: &str, value: f64) -> AlgorithmNodeDto {
+    node(name, NodeKindDto::Constant { value, unit_label: String::new() }, &[])
+}
+
+fn sum(name: &str, input: &[&str]) -> AlgorithmNodeDto {
+    node(name, NodeKindDto::Sum { unit_label: String::new() }, input)
+}
+
+fn multiply(name: &str, input: &[&str]) -> AlgorithmNodeDto {
+    node(name, NodeKindDto::Multiply { unit_label: String::new() }, input)
+}
+
+fn divide(name: &str, input: &[&str]) -> AlgorithmNodeDto {
+    node(name, NodeKindDto::Divide { unit_label: String::new() }, input)
+}
+
+fn threshold(name: &str, value: f64, input: &[&str]) -> AlgorithmNodeDto {
+    node(name, NodeKindDto::Threshold { value, unit_label: String::new() }, input)
+}
+
+fn change_variable(name: &str, changes: &[(&str, &str)], passed_through: &str) -> AlgorithmNodeDto {
+    let variables = changes.iter().map(|(variable, source)| (id(variable), id(source))).collect();
+    node(name, NodeKindDto::ChangeVariable { variables }, &[passed_through])
+}
+
+fn output(name: &str, from: &str) -> OutputDto {
+    OutputDto { name: id(name), from: id(from) }
+}
+
+fn params(variables: &[(&str, f64)]) -> AlgorithmParamsDto {
+    AlgorithmParamsDto {
+        variables: variables.iter().map(|(name, value)| (id(name), InputValueDto::NumberValue(*value))).collect(),
+        host_dynamic_inputs: HashMap::new(),
+    }
+}
+
+fn run(nodes: Vec<AlgorithmNodeDto>, variables: &[(&str, f64)]) -> RunOutcome {
+    AlgorithmFacadeImpl::new(MAX_LOOP_RUNS).run(AlgorithmDto { nodes }, &params(variables), false)
+}
+
+fn validate(nodes: Vec<AlgorithmNodeDto>) -> ValidationStatus {
+    AlgorithmFacadeImpl::new(MAX_LOOP_RUNS).validate(AlgorithmDto { nodes })
+}
+
+fn value_of(outcome: &RunOutcome, name: &str) -> Option<f64> {
+    match outcome {
+        RunOutcome::Completed { values, .. } => values.get(&id(name)).map(|InputValueDto::NumberValue(value)| *value),
+        _ => None,
+    }
+}
+
+fn step_ids(outcome: &RunOutcome) -> Vec<String> {
+    let steps = match outcome {
+        RunOutcome::Completed { steps, .. } | RunOutcome::RuledOut { steps, .. } | RunOutcome::Stopped { steps, .. } => steps,
+        RunOutcome::Rejected { .. } => return Vec::new(),
+    };
+    steps
+        .iter()
+        .map(|step| match step {
+            Step::Value { id, .. } | Step::Search { id, .. } | Step::Repeat { id, .. } => id.as_str().to_string(),
+        })
+        .collect()
+}
+
+fn reason_of(status: &ValidationStatus) -> String {
+    match status {
+        ValidationStatus::Incorrect { reason } => reason.clone(),
+        ValidationStatus::OK {} => String::new(),
+    }
+}
+
+/// A variable change in the run's canvas: `after` is downstream of it, `before` isn't.
+fn rate_change() -> Vec<AlgorithmNodeDto> {
+    vec![
+        constant("two", 2.0),
+        constant("ten", 10.0),
+        multiply("doubled", &["rate", "two"]),
+        change_variable("bump", &[("rate", "ten")], "doubled"),
+        multiply("after", &["bump", "rate"]),
+        sum("before", &["rate"]),
+    ]
+}
+
+#[test]
+fn given_two_constants_when_their_sum_runs_then_it_completes_with_the_total() {
+    // given
+    let nodes = vec![constant("a", 2.0), constant("b", 3.0), sum("total", &["a", "b"])];
+
+    // when
+    let outcome = run(nodes, &[]);
+
+    // then
+    assert_eq!(value_of(&outcome, "total"), Some(5.0));
+}
+
+#[test]
+fn given_a_run_input_when_a_block_reads_it_then_it_gets_the_passed_value() {
+    // given
+    let nodes = vec![constant("two", 2.0), multiply("doubled", &["speed", "two"])];
+
+    // when
+    let outcome = run(nodes, &[("speed", 21.0)]);
+
+    // then
+    assert_eq!(value_of(&outcome, "doubled"), Some(42.0));
+}
+
+#[test]
+fn given_a_threshold_when_it_runs_then_only_its_chosen_branch_runs() {
+    // given
+    let nodes = vec![
+        constant("compared", 7.0),
+        constant("safe", 1.0),
+        constant("one", 1.0),
+        constant("zero", 0.0),
+        divide("boom", &["one", "zero"]),
+        threshold("pick", 5.0, &["compared", "safe", "boom"]),
+    ];
+
+    // when
+    let outcome = run(nodes, &[]);
+
+    // then
+    assert_eq!(value_of(&outcome, "pick"), Some(1.0));
+    assert!(!step_ids(&outcome).iter().any(|step| step == "boom" || step == "zero"));
+}
+
+#[test]
+fn given_a_division_by_zero_when_it_runs_then_the_run_is_ruled_out() {
+    // given
+    let nodes = vec![constant("one", 1.0), constant("zero", 0.0), divide("quotient", &["one", "zero"])];
+
+    // when
+    let outcome = run(nodes, &[]);
+
+    // then
+    assert!(matches!(&outcome, RunOutcome::RuledOut { reason, .. } if reason.contains("divides by zero")));
+}
+
+#[test]
+fn given_a_block_reading_a_variable_nobody_passed_when_it_runs_then_the_run_stops_naming_it() {
+    // given
+    let nodes = vec![sum("needs", &["speed"])];
+
+    // when
+    let outcome = run(nodes, &[]);
+
+    // then
+    assert!(matches!(&outcome, RunOutcome::Stopped { reason, .. } if reason.starts_with("speed:")));
+}
+
+#[test]
+fn given_a_variable_change_when_it_runs_then_only_blocks_downstream_read_the_new_value() {
+    // given
+    let nodes = rate_change();
+
+    // when
+    let outcome = run(nodes, &[("rate", 2.0)]);
+
+    // then
+    assert_eq!(value_of(&outcome, "after"), Some(40.0));
+    assert_eq!(value_of(&outcome, "before"), Some(2.0));
+}
+
+#[test]
+fn given_pipes_carrying_different_copies_of_the_variables_when_validated_then_it_is_incorrect() {
+    // given
+    let mut nodes = rate_change();
+    nodes.push(sum("mixed", &["after", "before"]));
+
+    // when
+    let status = validate(nodes);
+
+    // then
+    assert!(reason_of(&status).contains("mixed gets different variables"));
+}
+
+#[test]
+fn given_a_constant_and_a_changed_pipe_when_validated_then_it_is_ok() {
+    // given
+    let mut nodes = rate_change();
+    nodes.push(sum("fine", &["after", "ten"]));
+
+    // when
+    let status = validate(nodes);
+
+    // then
+    assert_eq!(status, ValidationStatus::OK {});
+}
+
+#[test]
+fn given_pipes_that_loop_when_validated_then_it_is_incorrect() {
+    // given
+    let nodes = vec![sum("a", &["b"]), sum("b", &["a"])];
+
+    // when
+    let status = validate(nodes);
+
+    // then
+    assert!(reason_of(&status).contains("is in a loop"));
+}
+
+#[test]
+fn given_two_blocks_reading_one_constant_when_validated_then_it_is_ok() {
+    // given
+    let nodes = vec![
+        constant("shared", 4.0),
+        constant("two", 2.0),
+        multiply("product", &["shared", "two"]),
+        divide("quotient", &["shared", "two"]),
+        sum("total", &["product", "quotient"]),
+    ];
+
+    // when
+    let status = validate(nodes);
+
+    // then
+    assert_eq!(status, ValidationStatus::OK {});
+}
+
+#[test]
+fn given_a_threshold_with_two_inputs_when_run_then_it_is_rejected_before_running() {
+    // given
+    let nodes = vec![constant("a", 1.0), threshold("pick", 0.0, &["a", "a"])];
+
+    // when
+    let outcome = run(nodes, &[]);
+
+    // then
+    assert!(matches!(&outcome, RunOutcome::Rejected { problems } if problems.iter().any(|p| p.contains("a threshold needs 3 inputs"))));
+}
+
+#[test]
+fn given_two_blocks_with_one_name_and_an_invalid_name_when_validated_then_both_are_reported() {
+    // given
+    let duplicated = vec![constant("a", 1.0), constant("a", 2.0)];
+    let invalid = vec![constant("1st", 1.0)];
+
+    // when
+    let duplicated_status = validate(duplicated);
+    let invalid_status = validate(invalid);
+
+    // then
+    assert!(reason_of(&duplicated_status).contains("two blocks are named a"));
+    assert!(reason_of(&invalid_status).contains("isn't a valid name"));
+}
+
+/// A repeat loop adding one to its variable `i` each run, stopping once `i` reaches `stop_at`.
+fn counting_loop(stop_at: f64) -> AlgorithmNodeDto {
+    let inside = vec![
+        constant("one", 1.0),
+        constant("limit", stop_at),
+        sum("next", &["count.i", "one"]),
+        change_variable("step", &[("count.i", "next")], "next"),
+    ];
+    let kind = NodeKindDto::RepeatLoop {
+        variables: HashMap::from([(id("i"), InputValueDto::NumberValue(0.0))]),
+        break_when: vec![BreakRuleDto { condition: BreakCondition::AtLeast, input_id: id("count.i"), compared_to: id("limit") }],
+        nodes: inside,
+        outputs: vec![output("total", "step")],
+    };
+    node("count", kind, &[])
+}
+
+#[test]
+fn given_a_repeat_loop_when_it_runs_then_it_runs_until_a_stop_rule_holds() {
+    // given
+    let nodes = vec![counting_loop(3.0), sum("result", &["count.total"])];
+
+    // when
+    let outcome = run(nodes, &[]);
+
+    // then
+    assert_eq!(value_of(&outcome, "result"), Some(3.0));
+    let RunOutcome::Completed { steps, .. } = &outcome else { panic!("the run didn't complete: {outcome:?}") };
+    let runs = steps.iter().find_map(|step| match step {
+        Step::Repeat { runs, .. } => Some(runs.len()),
+        _ => None,
+    });
+    assert_eq!(runs, Some(3));
+}
+
+#[test]
+fn given_a_repeat_loop_whose_stop_rule_never_holds_when_it_runs_then_the_run_stops_at_the_loop_limit() {
+    // given
+    let nodes = vec![counting_loop(1_000.0), sum("result", &["count.total"])];
+
+    // when
+    let outcome = AlgorithmFacadeImpl::new(5).run(AlgorithmDto { nodes }, &params(&[]), false);
+
+    // then
+    assert!(matches!(&outcome, RunOutcome::Stopped { reason, .. } if reason.contains("ran 5 times")));
+}
+
+#[test]
+fn given_listed_candidates_when_the_search_runs_then_the_best_possible_score_wins() {
+    // given
+    let candidate = |name: &str, source: &str| CandidateDto { id: name.to_string(), inputs: HashMap::from([(id("x"), id(source))]) };
+    let search = NodeKindDto::SearchLoop {
+        compare_by: CompareBy::HigherWins,
+        best_output: id("score"),
+        candidates: CandidatesDto::Listed { candidates: vec![candidate("low", "two"), candidate("high", "five"), candidate("none", "zero")] },
+        nodes: vec![constant("ten", 10.0), divide("score", &["ten", "x"])],
+        outputs: vec![output("picked", "score")],
+    };
+    let nodes = vec![
+        constant("two", 2.0),
+        constant("five", 5.0),
+        constant("zero", 0.0),
+        node("best", search, &[]),
+        sum("result", &["best.picked"]),
+        sum("which", &["best.winner"]),
+    ];
+
+    // when
+    let outcome = run(nodes, &[]);
+
+    // then
+    assert_eq!(value_of(&outcome, "result"), Some(5.0));
+    assert_eq!(value_of(&outcome, "which"), Some(1.0));
+}
+
+#[test]
+fn given_ranged_candidates_when_the_search_runs_then_the_winner_is_the_best_range_value() {
+    // given: (candidate - 2)² is lowest at 2
+    let search = NodeKindDto::SearchLoop {
+        compare_by: CompareBy::LowerWins,
+        best_output: id("score"),
+        candidates: CandidatesDto::Ranged { start: id("zero"), end: id("four"), interval: id("one") },
+        nodes: vec![
+            constant("minus_four", -4.0),
+            constant("plus_four", 4.0),
+            multiply("square", &["candidate", "candidate"]),
+            multiply("linear", &["candidate", "minus_four"]),
+            sum("score", &["square", "linear", "plus_four"]),
+        ],
+        outputs: vec![output("lowest", "score")],
+    };
+    let nodes = vec![
+        constant("zero", 0.0),
+        constant("four", 4.0),
+        constant("one", 1.0),
+        node("peak", search, &[]),
+        sum("at", &["peak.winner"]),
+    ];
+
+    // when
+    let outcome = run(nodes, &[]);
+
+    // then
+    assert_eq!(value_of(&outcome, "at"), Some(2.0));
+    assert_eq!(value_of(&outcome, "peak.lowest"), Some(0.0));
+}
+
+fn table(policy: OutOfRangePolicy, clamp_max: Option<f64>) -> NodeKindDto {
+    let axis = |name: &str, input_id: Option<&str>, clamp_max_value: Option<f64>| AxisDto {
+        name_id: AxisId::new(name),
+        input_id: input_id.map(id),
+        clamp_max_value,
+        clamp_min_value: None,
+        unit_label: "m".to_string(),
+    };
+    let point = |x: f64, y: f64| PointDto {
+        coord: vec![PointValue { value: x, axis_id: AxisId::new("x") }, PointValue { value: y, axis_id: AxisId::new("y") }],
+    };
+    NodeKindDto::Axes {
+        axes: vec![axis("x", Some("reading"), clamp_max), axis("y", None, None)],
+        output_axis: AxisId::new("y"),
+        points: vec![point(0.0, 0.0), point(10.0, 100.0)],
+        interpolation: Interpolation::Linear,
+        out_of_range: policy,
+    }
+}
+
+#[test]
+fn given_a_linear_table_when_it_runs_then_it_interpolates_between_points() {
+    // given
+    let nodes = vec![constant("reading", 5.0), node("lookup", table(OutOfRangePolicy::Error, None), &[])];
+
+    // when
+    let outcome = run(nodes, &[]);
+
+    // then
+    assert_eq!(value_of(&outcome, "lookup"), Some(50.0));
+}
+
+#[test]
+fn given_an_input_above_its_axis_when_the_table_runs_then_the_policy_decides() {
+    // given
+    let clamped = vec![constant("reading", 20.0), node("lookup", table(OutOfRangePolicy::Clamp, Some(10.0)), &[])];
+    let refused = vec![constant("reading", 20.0), node("lookup", table(OutOfRangePolicy::Error, Some(10.0)), &[])];
+
+    // when
+    let clamped_outcome = run(clamped, &[]);
+    let refused_outcome = run(refused, &[]);
+
+    // then
+    assert_eq!(value_of(&clamped_outcome, "lookup"), Some(100.0));
+    assert!(matches!(&refused_outcome, RunOutcome::RuledOut { reason, .. } if reason.contains("above max 10")));
+}
+
+#[test]
+fn given_a_loop_reading_a_block_outside_it_when_validated_and_run_then_that_block_fits_any_copy() {
+    // given: inside, `mixed` joins a pipe from the variable change with a block from outside
+    let kind = NodeKindDto::RepeatLoop {
+        variables: HashMap::from([(id("i"), InputValueDto::NumberValue(0.0))]),
+        break_when: vec![BreakRuleDto { condition: BreakCondition::AtLeast, input_id: id("count.i"), compared_to: id("limit") }],
+        nodes: vec![
+            sum("next", &["count.i", "outside_one"]),
+            change_variable("step", &[("count.i", "next")], "next"),
+            sum("mixed", &["step", "outside_one"]),
+        ],
+        outputs: vec![output("total", "mixed")],
+    };
+    let nodes = vec![
+        constant("outside_one", 1.0),
+        constant("limit", 2.0),
+        node("count", kind, &[]),
+        sum("result", &["count.total"]),
+    ];
+
+    // when
+    let status = validate(nodes.clone());
+    let outcome = run(nodes, &[]);
+
+    // then
+    assert_eq!(status, ValidationStatus::OK {});
+    assert_eq!(value_of(&outcome, "result"), Some(3.0));
+}
+
+#[test]
+fn given_a_loop_changing_a_run_input_when_it_runs_then_the_change_stays_inside_the_loop() {
+    // given
+    let kind = NodeKindDto::RepeatLoop {
+        variables: HashMap::from([(id("i"), InputValueDto::NumberValue(0.0))]),
+        break_when: vec![BreakRuleDto { condition: BreakCondition::AtLeast, input_id: id("rate"), compared_to: id("hundred") }],
+        nodes: vec![constant("hundred", 100.0), change_variable("raise", &[("rate", "hundred")], "hundred")],
+        outputs: vec![output("seen", "raise")],
+    };
+    let nodes = vec![node("count", kind, &[]), sum("after", &["count.seen", "rate"])];
+
+    // when
+    let outcome = run(nodes, &[("rate", 2.0)]);
+
+    // then: 100 from the loop's output, plus the rate as the run passed it
+    assert_eq!(value_of(&outcome, "after"), Some(102.0));
+}

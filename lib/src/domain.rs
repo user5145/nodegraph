@@ -6,3 +6,15 @@ mod algorithm_agg_root_factory;
 mod node;
 mod variables;
 mod variables_version;
+mod canvas;
+mod canvas_run;
+mod candidate_range;
+mod halt;
+mod loop_outcome;
+mod outer_canvases;
+mod outer_runs;
+mod problems;
+
+pub(crate) use domain_trait::{ExecuteService, ValidateService};
+pub(crate) use execute_service_impl::ExecuteServiceImpl;
+pub(crate) use validate_service_impl::ValidateServiceImpl;

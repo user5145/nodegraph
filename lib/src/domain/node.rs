@@ -15,3 +15,14 @@ mod repeat_loop;
 mod change_variable;
 
 pub(crate) use algorithm_node::AlgorithmNode;
+pub(crate) use axes_block::AxesBlock;
+pub(crate) use block_input::BlockInput;
+pub(crate) use change_variable::ChangeVariable;
+pub(crate) use constant_block::ConstantBlock;
+pub(crate) use divide_block::DivideBlock;
+pub(crate) use multiply_block::MultiplyBlock;
+pub(crate) use node_kind::NodeKind;
+pub(crate) use repeat_loop::RepeatLoop;
+pub(crate) use search_loop::SearchLoop;
+pub(crate) use sum_block::SumBlock;
+pub(crate) use threshold_block::ThresholdBlock;
