@@ -1,0 +1,14 @@
+[workspace]
+members = ["lib", "bindings/js"]
+
+# The desktop app keeps its own Cargo.lock and dependencies.
+# Cargo docs: https://doc.rust-lang.org/cargo/reference/workspaces.html#the-members-and-exclude-fields
+# "The exclude key can be used to prevent paths from being included in a workspace." "When inside a
+# subdirectory within the workspace, Cargo will automatically search the parent directories for a
+# Cargo.toml file with a [workspace] definition to determine which workspace to use."
+exclude = ["editor/src-tauri"]
+
+# Cargo docs: https://doc.rust-lang.org/cargo/reference/workspaces.html#virtual-workspace
+# "resolver must be set explicitly in virtual workspaces as they have no package.edition to infer it
+# from resolver version."
+resolver = "3"

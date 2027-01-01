@@ -1,0 +1,16 @@
+{
+  "name": "nodegraph",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "files": ["pkg/"],
+  "exports": {
+    ".": {
+      "types": "./pkg/nodegraph.d.ts",
+      "default": "./pkg/nodegraph.js"
+    }
+  },
+  "scripts": {
+    "build": "sh build.sh"
+  }
+}

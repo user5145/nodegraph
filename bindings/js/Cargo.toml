@@ -1,0 +1,28 @@
+[package]
+name = "nodegraph-js"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+# cdylib is the .wasm that wasm-bindgen turns into the npm package; rlib is what the tests link.
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+nodegraph = { path = "../../lib" }
+
+# JS interop; pinned exactly because the wasm-bindgen CLI must be the same version
+wasm-bindgen = "=0.2.132"
+js-sys = "0.3.109"
+
+# typed conversion of the JS-facing mirror types, and their .d.ts
+serde = { version = "1.0.230", features = ["derive"] }
+serde-wasm-bindgen = "0.6.5"
+serde_bytes = "0.11.19"
+tsify = { version = "0.5.8", default-features = false, features = ["js"] }
+
+# sane macros
+derive_more = { version = "2.1.1", features = ["deref"] }
+
+[dev-dependencies]
+wasm-bindgen-test = "0.3.82"

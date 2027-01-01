@@ -1,0 +1,6 @@
+# Runs `cargo test --target wasm32-unknown-unknown` under Node.
+# wasm-bindgen-test docs: https://github.com/wasm-bindgen/wasm-bindgen/blob/main/crates/test/README.md
+# "We configured Cargo to execute this binary *instead* of directly executing the `*.wasm` file
+# (which Cargo would otherwise try to do)."
+[target.wasm32-unknown-unknown]
+runner = "wasm-bindgen-test-runner"
