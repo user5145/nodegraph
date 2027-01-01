@@ -14,7 +14,6 @@ pub trait AlgorithmAggRoot {
     fn run(&mut self, params: &AlgorithmParamsDto) -> RunOutcome;
     fn validate(&self) -> ValidationStatus;
     fn get_next_runnable_nodes(&self) -> Vec<InputId>;
-    fn detect_loop(&self) -> ValidationStatus;
     fn run_next_runnable_nodes(&mut self) -> RunOutcome;
     fn has_completed(&self) -> RunOutcome;
 }

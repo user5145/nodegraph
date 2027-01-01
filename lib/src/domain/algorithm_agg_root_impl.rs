@@ -48,10 +48,6 @@ impl AlgorithmAggRoot for AlgorithmAggRootImpl {
         todo!()
     }
 
-    fn detect_loop(&self) -> ValidationStatus {
-        todo!()
-    }
-
     fn run_next_runnable_nodes(&mut self) -> RunOutcome {
         todo!()
     }
