@@ -4,6 +4,7 @@ use crate::{AlgorithmDto, BreakRuleDto, InputValueDto};
 
 /// Names a table axis. Human-readable, for easier debugging.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Deref, Display)]
+#[derive(serde::Deserialize)]
 pub struct AxisId(String);
 
 #[cfg(feature = "uniffi")]
@@ -18,6 +19,7 @@ impl AxisId {
 /// Names what a block reads: another block, a run input, a loop's value. Human-readable, for easier
 /// debugging.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Deref, Display)]
+#[derive(serde::Deserialize)]
 pub struct InputId( String );
 
 #[cfg(feature = "uniffi")]
@@ -63,6 +65,8 @@ impl InputId {
 
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct PointValue {
     pub value: f64,
     pub axis_id: AxisId,
@@ -153,6 +157,7 @@ pub enum NodeResult {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
+#[derive(serde::Deserialize)]
 pub enum Interpolation {
     Step,
     Linear,
@@ -160,6 +165,7 @@ pub enum Interpolation {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
+#[derive(serde::Deserialize)]
 pub enum OutOfRangePolicy {
     Error,
     Clamp,
@@ -168,6 +174,7 @@ pub enum OutOfRangePolicy {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
+#[derive(serde::Deserialize)]
 pub enum CompareBy {
     HigherWins,
     LowerWins,
@@ -186,6 +193,7 @@ impl CompareBy {
 /// right).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
+#[derive(serde::Deserialize)]
 pub enum BreakCondition {
     MoreThan,
     LessThan,

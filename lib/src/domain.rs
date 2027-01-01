@@ -17,5 +17,6 @@ mod problems;
 mod host_lambdas;
 
 pub(crate) use domain_trait::{ExecuteService, ValidateService};
+pub(crate) use problems::Problems;
 pub(crate) use execute_service_impl::ExecuteServiceImpl;
 pub(crate) use validate_service_impl::ValidateServiceImpl;

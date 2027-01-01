@@ -308,4 +308,71 @@ describe('AlgorithmFacade', () => {
       expect(attempt).toThrow(/maxLoopRuns must be a whole number from 0 to 4294967295/)
     }
   })
+
+  it('given the JSON of a sum and a host block, when run, then the lambda gets the sum', () => {
+    // given
+    const double: HostLambda = {
+      calculate: (inputs) => number((inputs.get('sum')?.inner[0] ?? 0) * 2),
+    }
+
+    // when
+    const outcome = new AlgorithmFacade(MAX_LOOP_RUNS).runJson(
+      SUM_AND_HOST_BLOCK_JSON,
+      new Map([
+        [
+          'a',
+          number(2),
+        ],
+        [
+          'b',
+          number(3),
+        ],
+      ]),
+      new Map([
+        [
+          'double',
+          double,
+        ],
+      ]),
+      false,
+    )
+
+    // then
+    expect(blockValue(outcome, 'double')).toBe(10)
+  })
+
+  it('given JSON missing a field, when validated, then it throws naming the field', () => {
+    // given
+    const withoutPosition = SUM_AND_HOST_BLOCK_JSON.replace('"uiPosX": 0,', '')
+
+    // when
+    const validating = () => new AlgorithmFacade(MAX_LOOP_RUNS).validateJson(withoutPosition)
+
+    // then
+    expect(validating).toThrow(/missing field `uiPosX`/)
+  })
 })
+
+/** What the editor exports for `sum` (adds the run variables `a` and `b`) and the host block `double`. */
+const SUM_AND_HOST_BLOCK_JSON = `{
+  "nodes": [
+    {
+      "name": "sum",
+      "type": { "kind": "Sum", "unitLabel": "" },
+      "input": ["a", "b"],
+      "uiPosX": 0,
+      "uiPosY": 0,
+      "minWidth": 0,
+      "minHeight": 0
+    },
+    {
+      "name": "double",
+      "type": { "kind": "HostDynamicBlock", "expectedInputs": [], "mockWasm": "", "mockWasmHash": "" },
+      "input": ["sum"],
+      "uiPosX": 0,
+      "uiPosY": 0,
+      "minWidth": 0,
+      "minHeight": 0
+    }
+  ]
+}`

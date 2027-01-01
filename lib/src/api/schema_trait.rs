@@ -12,6 +12,8 @@ pub struct VariableDto {
 /// [`AlgorithmParamsVO`].
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct AlgorithmDto {
     pub nodes: Vec<AlgorithmNodeDto>,
 }
@@ -23,9 +25,12 @@ pub struct AlgorithmDto {
 /// none: it grows past them to fit what it holds.
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct AlgorithmNodeDto {
     pub name: InputId,
     /// `type` in the JSON definition; `type` is a Rust keyword.
+    #[serde(rename = "type")]
     pub kind: NodeKindDto,
     pub input: Vec<InputId>,
     pub ui_pos_x: f64,
@@ -36,6 +41,8 @@ pub struct AlgorithmNodeDto {
 
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
+#[derive(serde::Deserialize)]
+#[serde(tag = "kind", rename_all_fields = "camelCase")]
 pub enum NodeKindDto {
     Axes {
         axes: Vec<AxisDto>,
@@ -69,6 +76,11 @@ pub enum NodeKindDto {
         expected_inputs: Vec<InputId>,
         // contains both static and dynamic inputs,
         // all dynamic inputs get pre calculated, a loop is detected
+        // A base64 string in JSON, not an array of numbers.
+        // serde_with docs: https://docs.rs/serde_with/3.25.0/serde_with/struct.As.html
+        // "The `As` type adapter allows using types which implement [`DeserializeAs`] or
+        // [`SerializeAs`] in place of serde's `with` annotation."
+        #[serde(with = "serde_with::As::<serde_with::base64::Base64>")]
         calculate_wasm: Vec<u8>, //fn(inputs: HashMap<InputId, InputValue>) -> InputValue>,
         wasm_hash: String
     },
@@ -79,6 +91,7 @@ pub enum NodeKindDto {
         /// contains both static and dynamic inputs,
         /// all dynamic inputs get pre calculated, a loop is detected
         /// mock function to test in the web editor
+        #[serde(with = "serde_with::As::<serde_with::base64::Base64>")]
         mock_wasm: Vec<u8>,
         mock_wasm_hash: String
     },
@@ -116,6 +129,8 @@ pub enum NodeKindDto {
 /// `input_id` is none on the output axis; a missing clamp bound means no limit on that side.
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct AxisDto {
     pub name_id: AxisId,
     pub input_id: Option<InputId>,
@@ -126,12 +141,16 @@ pub struct AxisDto {
 
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct PointDto {
     pub coord: Vec<PointValue>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
+#[derive(serde::Deserialize)]
+#[serde(tag = "kind", rename_all_fields = "camelCase")]
 pub enum CandidatesDto {
     /// Each candidate connects its own slots, one input per slot; none means not connected.
     Listed {
@@ -149,6 +168,8 @@ pub enum CandidatesDto {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct CandidateDto {
     pub id: String,
     /// inner inputId = outer inputId
@@ -159,6 +180,8 @@ pub struct CandidateDto {
 /// of `compared_to`. A variable is read as that run left it.
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct BreakRuleDto {
     pub condition: BreakCondition,
     pub input_id: InputId,
@@ -169,6 +192,8 @@ pub struct BreakRuleDto {
 /// loop's output) inside, after the last run, or in the winning candidate.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct OutputDto {
     pub name: InputId,
     pub from: InputId,
