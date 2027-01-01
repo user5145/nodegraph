@@ -1,5 +1,6 @@
 use crate::{InputId, InputValueDto};
 use crate::vo::NodeResult;
+use crate::domain::variables::Variables;
 use super::block_input::BlockInput;
 use super::block_trait::BlockTrait;
 
@@ -8,7 +9,7 @@ use super::block_trait::BlockTrait;
 pub(crate) struct DivideBlock;
 
 impl BlockTrait for DivideBlock {
-    fn run(&self, inputs: &[BlockInput]) -> NodeResult {
+    fn run(&self, inputs: &[BlockInput], _variables: &Variables) -> NodeResult {
         let Some((dividend, divisors)) = inputs.split_first() else {
             return NodeResult::Error { reason: "a division needs a dividend".to_string() };
         };

@@ -1,5 +1,6 @@
 use crate::{InputId, InputValueDto};
 use crate::vo::NodeResult;
+use crate::domain::variables::Variables;
 use super::block_input::BlockInput;
 use super::block_trait::BlockTrait;
 
@@ -15,7 +16,7 @@ impl ConstantBlock {
 }
 
 impl BlockTrait for ConstantBlock {
-    fn run(&self, _inputs: &[BlockInput]) -> NodeResult {
+    fn run(&self, _inputs: &[BlockInput], _variables: &Variables) -> NodeResult {
         NodeResult::Success(InputValueDto::NumberValue(self.value))
     }
 

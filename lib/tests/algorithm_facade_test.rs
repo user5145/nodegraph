@@ -1,7 +1,8 @@
 use std::collections::HashMap;
+use std::rc::Rc;
 
 use nodegraph::{
-    AlgorithmDto, AlgorithmFacade, AlgorithmFacadeImpl, AlgorithmNodeDto, AlgorithmParamsDto, AxisDto, AxisId, BreakCondition,
+    AlgorithmDto, AlgorithmFacade, AlgorithmFacadeImpl, AlgorithmNodeDto, AlgorithmParamsDto, AxisDto, AxisId, BreakCondition, HostDynamicInput,
     BreakRuleDto, CandidateDto, CandidatesDto, CompareBy, InputId, InputValueDto, Interpolation, NodeKindDto, OutOfRangePolicy,
     OutputDto, PointDto, PointValue, RunOutcome, Step, ValidationStatus,
 };
@@ -562,4 +563,113 @@ fn given_a_wasm_block_asking_for_imports_when_validated_then_it_is_incorrect() {
 
     // then
     assert!(reason_of(&status).starts_with("sneaky: its Wasm can't run"));
+}
+
+fn host_block(name: &str, input: &[&str]) -> AlgorithmNodeDto {
+    let kind = NodeKindDto::HostDynamicBlock { expected_inputs: Vec::new(), mock_wasm: DOUBLE_WASM.to_vec(), mock_wasm_hash: String::new() };
+    node(name, kind, input)
+}
+
+/// Multiplies `base` by `rate`, whichever of the two is an input or a variable.
+fn base_times_rate() -> HostDynamicInput {
+    Rc::new(|values: HashMap<InputId, InputValueDto>| -> Result<InputValueDto, String> {
+        let number = |name: &str| match values.get(&id(name)) {
+            Some(InputValueDto::NumberValue(value)) => Ok(*value),
+            None => Err(format!("no {name}")),
+        };
+        Ok(InputValueDto::NumberValue(number("base")? * number("rate")?))
+    })
+}
+
+fn run_with_lambda(nodes: Vec<AlgorithmNodeDto>, variables: &[(&str, f64)], name: &str, lambda: HostDynamicInput) -> RunOutcome {
+    let mut with_lambda = params(variables);
+    with_lambda.host_dynamic_inputs.insert(id(name), lambda);
+    AlgorithmFacadeImpl::new(MAX_LOOP_RUNS).run(AlgorithmDto { nodes }, &with_lambda, false)
+}
+
+#[test]
+fn given_a_host_block_when_it_runs_then_its_lambda_gets_its_inputs_and_the_variables() {
+    // given
+    let nodes = vec![constant("base", 10.0), host_block("lambda", &["base"])];
+
+    // when
+    let outcome = run_with_lambda(nodes, &[("rate", 3.0)], "lambda", base_times_rate());
+
+    // then
+    assert_eq!(value_of(&outcome, "lambda"), Some(30.0));
+}
+
+#[test]
+fn given_an_input_named_like_a_variable_when_the_lambda_runs_then_the_input_wins() {
+    // given
+    let nodes = vec![constant("base", 10.0), host_block("lambda", &["base"])];
+
+    // when
+    let outcome = run_with_lambda(nodes, &[("base", 1.0), ("rate", 3.0)], "lambda", base_times_rate());
+
+    // then
+    assert_eq!(value_of(&outcome, "lambda"), Some(30.0));
+}
+
+#[test]
+fn given_a_host_block_downstream_of_a_variable_change_when_it_runs_then_its_lambda_gets_the_changed_copy() {
+    // given
+    let nodes = vec![
+        constant("base", 10.0),
+        constant("five", 5.0),
+        change_variable("bump", &[("rate", "five")], "base"),
+        host_block("lambda", &["bump"]),
+    ];
+    let bump_as_base: HostDynamicInput = Rc::new(|mut values: HashMap<InputId, InputValueDto>| -> Result<InputValueDto, String> {
+        let bump = values.remove(&id("bump")).ok_or("no bump")?;
+        values.insert(id("base"), bump);
+        base_times_rate()(values)
+    });
+
+    // when
+    let outcome = run_with_lambda(nodes, &[("rate", 3.0)], "lambda", bump_as_base);
+
+    // then
+    assert_eq!(value_of(&outcome, "lambda"), Some(50.0));
+}
+
+#[test]
+fn given_a_lambda_that_fails_when_it_runs_then_the_run_stops_with_its_reason() {
+    // given
+    let nodes = vec![host_block("lambda", &[])];
+    let failing: HostDynamicInput = Rc::new(|_: HashMap<InputId, InputValueDto>| -> Result<InputValueDto, String> {
+        Err("the weather service timed out".to_string())
+    });
+
+    // when
+    let outcome = run_with_lambda(nodes, &[], "lambda", failing);
+
+    // then
+    assert!(matches!(&outcome, RunOutcome::Stopped { reason, .. } if reason == "lambda: its lambda failed: the weather service timed out"));
+}
+
+#[test]
+fn given_a_host_block_without_its_lambda_when_run_then_it_is_rejected_before_running() {
+    // given
+    let nodes = vec![host_block("lambda", &[])];
+
+    // when
+    let outcome = run(nodes, &[]);
+
+    // then
+    assert!(matches!(&outcome, RunOutcome::Rejected { problems } if problems == &vec!["lambda: no lambda was passed for it".to_string()]));
+}
+
+#[test]
+fn given_a_mocked_host_when_a_host_block_runs_or_is_validated_then_its_mock_wasm_stands_in() {
+    // given
+    let nodes = vec![constant("half", 21.0), host_block("lambda", &["half"])];
+
+    // when
+    let outcome = AlgorithmFacadeImpl::new(MAX_LOOP_RUNS).run(AlgorithmDto { nodes: nodes.clone() }, &params(&[]), true);
+    let status = validate(nodes);
+
+    // then
+    assert_eq!(value_of(&outcome, "lambda"), Some(42.0));
+    assert_eq!(status, ValidationStatus::OK {});
 }

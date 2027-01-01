@@ -14,6 +14,7 @@ mod loop_outcome;
 mod outer_canvases;
 mod outer_runs;
 mod problems;
+mod host_lambdas;
 
 pub(crate) use domain_trait::{ExecuteService, ValidateService};
 pub(crate) use execute_service_impl::ExecuteServiceImpl;

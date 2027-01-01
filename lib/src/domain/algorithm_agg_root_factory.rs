@@ -6,9 +6,10 @@ use super::algorithm_agg_root_impl::AlgorithmAggRootImpl;
 use super::canvas::Canvas;
 use super::domain_trait::AlgorithmAggRoot;
 use super::node::{
-    AlgorithmNode, AxesBlock, ChangeVariable, ConstantBlock, DivideBlock, MultiplyBlock, NodeKind, RepeatLoop, SearchLoop,
-    SumBlock, ThresholdBlock, WasmDynamicBlock,
+    AlgorithmNode, AxesBlock, ChangeVariable, ConstantBlock, DivideBlock, HostDynamicBlock, MultiplyBlock, NodeKind,
+    RepeatLoop, SearchLoop, SumBlock, ThresholdBlock, WasmDynamicBlock,
 };
+use super::host_lambdas::HostLambdas;
 use super::outer_canvases::OuterCanvases;
 use super::problems::Problems;
 use super::variables_version::VariablesVersion;
@@ -27,16 +28,19 @@ impl AlgorithmAggRootFactory {
     }
 
     /// Builds each canvas's nodes in `build_order`, so a node's `variables_version` is known before
-    /// the nodes it feeds. Every host block keeps its own handle to its lambda from
-    /// `host_dynamic_inputs`; `mock_host` runs their mock Wasm instead, so the browser can run
-    /// definitions that use them.
+    /// the nodes it feeds. Every host block keeps its own handle to the lambda of its name from
+    /// `host_dynamic_inputs`, and a missing one refuses the definition; `mock_host` runs their mock
+    /// Wasm instead, so the browser can run definitions that use them.
     pub fn create(
         &self,
         algorithm: AlgorithmDto,
         host_dynamic_inputs: &HashMap<InputId, HostDynamicInput>,
         mock_host: bool,
     ) -> Result<Box<dyn AlgorithmAggRoot>, ValidationStatus> {
-        let canvas = self.canvas_of(&algorithm.nodes, &VariablesVersion::Initial, None).map_err(|problems| problems.to_validation_status())?;
+        let host = if mock_host { HostLambdas::Mocked } else { HostLambdas::Passed(host_dynamic_inputs) };
+        let canvas = self
+            .canvas_of(&algorithm.nodes, &VariablesVersion::Initial, None, host)
+            .map_err(|problems| problems.to_validation_status())?;
         Ok(Box::new(AlgorithmAggRootImpl::new(canvas, self.max_loop_runs)))
     }
 
@@ -47,6 +51,7 @@ impl AlgorithmAggRootFactory {
         nodes: &[AlgorithmNodeDto],
         start: &VariablesVersion,
         outer: Option<&OuterCanvases<'_>>,
+        host: HostLambdas<'_>,
     ) -> Result<Canvas, Problems> {
         let by_name: HashMap<&InputId, &AlgorithmNodeDto> = nodes.iter().map(|node| (&node.name, node)).collect();
         if by_name.len() < nodes.len() {
@@ -57,11 +62,12 @@ impl AlgorithmAggRootFactory {
             let Some(dto) = by_name.get(&name) else { continue };
             let reads = self.upstream_of(dto);
             let upstream: Vec<&AlgorithmNode> = reads.iter().filter_map(|id| built.get(&id.node_name())).collect();
-            // A variable change copies all the variables, so it reads them even when it reads none by name.
-            let reads_variable = matches!(dto.kind, NodeKindDto::ChangeVariable { .. })
+            // A variable change copies all the variables and a host block hands them all to its
+            // lambda, so both read them even when they read none by name.
+            let reads_variable = matches!(dto.kind, NodeKindDto::ChangeVariable { .. } | NodeKindDto::HostDynamicBlock { .. })
                 || reads.iter().any(|id| !by_name.contains_key(&id.node_name()) && !outer.is_some_and(|outer| outer.provides(id)));
             let variables_version = self.variables_version(name.as_str(), &upstream, reads_variable, start)?;
-            let node = self.node_of(dto, reads, variables_version, &by_name, outer)?;
+            let node = self.node_of(dto, reads, variables_version, &by_name, outer, host)?;
             built.insert(name, node);
         }
         Ok(Canvas::new(nodes.iter().filter_map(|dto| built.remove(&dto.name)).collect()))
@@ -215,6 +221,7 @@ impl AlgorithmAggRootFactory {
         variables_version: VariablesVersion,
         by_name: &HashMap<&InputId, &AlgorithmNodeDto>,
         outer: Option<&OuterCanvases<'_>>,
+        host: HostLambdas<'_>,
     ) -> Result<AlgorithmNode, Problems> {
         let input = match &dto.kind {
             NodeKindDto::Axes { .. } | NodeKindDto::SearchLoop { .. } | NodeKindDto::RepeatLoop { .. } => reads,
@@ -234,7 +241,20 @@ impl AlgorithmAggRootFactory {
                     .map_err(|reason| Problems::new(vec![format!("{}: {reason}", dto.name)]))?;
                 NodeKind::Block(Box::new(block))
             }
-            NodeKindDto::HostDynamicBlock { .. } => todo!("host blocks come later"),
+            NodeKindDto::HostDynamicBlock { mock_wasm, .. } => match host {
+                HostLambdas::Mocked => {
+                    let block = WasmDynamicBlock::new(mock_wasm)
+                        .map_err(|reason| Problems::new(vec![format!("{}: {reason}", dto.name)]))?;
+                    NodeKind::Block(Box::new(block))
+                }
+                HostLambdas::Passed(lambdas) => {
+                    let lambda = lambdas
+                        .get(&dto.name)
+                        .cloned()
+                        .ok_or_else(|| Problems::new(vec![format!("{}: no lambda was passed for it", dto.name)]))?;
+                    NodeKind::Block(Box::new(HostDynamicBlock::new(lambda)))
+                }
+            },
             NodeKindDto::ChangeVariable { variables } => NodeKind::ChangeVariable(ChangeVariable { variables: variables.clone() }),
             NodeKindDto::SearchLoop { compare_by, best_output, candidates, nodes, outputs } => {
                 let inside = OuterCanvases::new(by_name, &dto.name, self.provided_by(candidates), outer);
@@ -242,14 +262,14 @@ impl AlgorithmAggRootFactory {
                     compare_by: *compare_by,
                     best_output: best_output.clone(),
                     candidates: candidates.clone(),
-                    canvas: self.canvas_of(nodes, &VariablesVersion::LoopRunStart(dto.name.clone()), Some(&inside))?,
+                    canvas: self.canvas_of(nodes, &VariablesVersion::LoopRunStart(dto.name.clone()), Some(&inside), host)?,
                     outputs: outputs.clone(),
                 })
             }
             NodeKindDto::RepeatLoop { variables, break_when, nodes, outputs } => {
                 let inside = OuterCanvases::new(by_name, &dto.name, HashSet::new(), outer);
                 let start = VariablesVersion::LoopRunStart(dto.name.clone());
-                let canvas = self.canvas_of(nodes, &start, Some(&inside))?;
+                let canvas = self.canvas_of(nodes, &start, Some(&inside), host)?;
                 let end_version = self.end_version(&dto.name, &canvas, outputs, break_when)?;
                 NodeKind::RepeatLoop(RepeatLoop {
                     variables: variables.clone(),

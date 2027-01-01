@@ -85,7 +85,12 @@ impl CanvasRun {
             let Some(node) = canvas.node_read_by(&name) else { continue };
             match &node.kind {
                 NodeKind::Block(block) => match self.inputs_of(node, outer) {
-                    Ok(inputs) => self.finish(&node.name, block.run(&inputs)),
+                    Ok(inputs) => {
+                        let no_variables = Variables::default();
+                        let variables = self.variables.get(&node.variables_version).unwrap_or(&no_variables);
+                        let result = block.run(&inputs, variables);
+                        self.finish(&node.name, result);
+                    }
                     Err(halt) => self.finish(&halt.at, halt.result),
                 },
                 NodeKind::Threshold(threshold) => match self.chosen_branches.get(&node.name).cloned() {

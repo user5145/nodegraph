@@ -1,6 +1,7 @@
 use crate::InputValueDto;
 use crate::vo::NodeResult;
 use crate::wasm_service::WasmService;
+use crate::domain::variables::Variables;
 use super::block_input::BlockInput;
 use super::block_trait::BlockTrait;
 
@@ -22,7 +23,7 @@ impl WasmDynamicBlock {
 
 impl BlockTrait for WasmDynamicBlock {
     /// A result that isn't a finite number is an error: thresholds and tables can't compare NaN.
-    fn run(&self, inputs: &[BlockInput]) -> NodeResult {
+    fn run(&self, inputs: &[BlockInput], _variables: &Variables) -> NodeResult {
         let numbers: Vec<f64> = inputs.iter().map(|input| input.value.number()).collect();
         match self.wasm_runtime.run(&numbers) {
             Ok(value) if value.is_finite() => NodeResult::Success(InputValueDto::NumberValue(value)),

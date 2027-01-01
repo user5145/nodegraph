@@ -1,5 +1,6 @@
 use crate::{InputId, InputValueDto};
 use crate::vo::NodeResult;
+use crate::domain::variables::Variables;
 use super::block_input::BlockInput;
 use super::block_trait::BlockTrait;
 
@@ -7,7 +8,7 @@ use super::block_trait::BlockTrait;
 pub(crate) struct SumBlock;
 
 impl BlockTrait for SumBlock {
-    fn run(&self, inputs: &[BlockInput]) -> NodeResult {
+    fn run(&self, inputs: &[BlockInput], _variables: &Variables) -> NodeResult {
         NodeResult::Success(InputValueDto::NumberValue(inputs.iter().map(|input| input.value.number()).sum()))
     }
 

@@ -2,6 +2,7 @@ use std::collections::{HashMap, HashSet};
 
 use crate::{AxisDto, InputId, InputValueDto, PointDto};
 use crate::vo::{AxisId, Interpolation, NodeResult, OutOfRangePolicy};
+use crate::domain::variables::Variables;
 use super::block_input::BlockInput;
 use super::block_trait::BlockTrait;
 
@@ -179,7 +180,7 @@ impl AxesBlock {
 }
 
 impl BlockTrait for AxesBlock {
-    fn run(&self, inputs: &[BlockInput]) -> NodeResult {
+    fn run(&self, inputs: &[BlockInput], _variables: &Variables) -> NodeResult {
         let input_axes = self.input_axes();
         if inputs.len() != input_axes.len() {
             return NodeResult::Error {

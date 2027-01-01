@@ -20,6 +20,7 @@ pub(crate) use block_input::BlockInput;
 pub(crate) use change_variable::ChangeVariable;
 pub(crate) use constant_block::ConstantBlock;
 pub(crate) use divide_block::DivideBlock;
+pub(crate) use host_dynamic_block::HostDynamicBlock;
 pub(crate) use multiply_block::MultiplyBlock;
 pub(crate) use node_kind::NodeKind;
 pub(crate) use repeat_loop::RepeatLoop;
