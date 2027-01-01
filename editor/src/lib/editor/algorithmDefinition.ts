@@ -7,47 +7,39 @@
 import { z } from 'zod'
 
 export const BreakCondition = z.enum({
-  MoreThan: 'MORE_THAN',
-  LessThan: 'LESS_THAN',
-  AtLeast: 'AT_LEAST',
-  AtMost: 'AT_MOST',
-  Equals: 'EQUALS',
-  NotEquals: 'NOT_EQUALS',
+  MoreThan: 'MoreThan',
+  LessThan: 'LessThan',
+  AtLeast: 'AtLeast',
+  AtMost: 'AtMost',
+  Equals: 'Equals',
+  NotEquals: 'NotEquals',
 })
 export type BreakCondition = z.infer<typeof BreakCondition>
 
 export const CompareBy = z.enum({
-  HigherWins: 'HIGHER_WINS',
-  LowerWins: 'LOWER_WINS',
+  HigherWins: 'HigherWins',
+  LowerWins: 'LowerWins',
 })
 export type CompareBy = z.infer<typeof CompareBy>
 
 export const Interpolation = z.enum({
-  Step: 'STEP',
-  Linear: 'LINEAR',
+  Step: 'Step',
+  Linear: 'Linear',
 })
 export type Interpolation = z.infer<typeof Interpolation>
 
 export const OutOfRangePolicy = z.enum({
-  Error: 'ERROR',
-  Clamp: 'CLAMP',
-  Off: 'OFF',
+  Error: 'Error',
+  Clamp: 'Clamp',
+  Off: 'Off',
 })
 export type OutOfRangePolicy = z.infer<typeof OutOfRangePolicy>
 
 /** A block's name, and how other blocks and loops point at it. */
-export const BlockId = z.object({
-  id: z.string(),
-})
+export const BlockId = z.string()
 export type BlockId = z.infer<typeof BlockId>
 
-const AxisId = z.object({
-  id: z.string(),
-})
-
-const LambdaId = z.object({
-  id: z.string(),
-})
+const AxisId = z.string()
 
 export const TableAxis = z.object({
   nameId: AxisId,
@@ -147,11 +139,16 @@ const DivideKind = z.object({
   kind: z.literal('Divide'),
 })
 
-export const LambdaKind = z.object({
-  lambdaId: LambdaId,
-  kind: z.literal('Lambda'),
+/**
+ * A lambda: the host's lambda of the block's name works out its value, from the block's inputs and
+ * the variables it sees. `mockWasm` (base64) runs in its place where the host can't; empty for now.
+ */
+export const HostDynamicBlockKind = z.object({
+  expectedInputs: z.array(BlockId),
+  mockWasm: z.string(),
+  kind: z.literal('HostDynamicBlock'),
 })
-export type LambdaKind = z.infer<typeof LambdaKind>
+export type HostDynamicBlockKind = z.infer<typeof HostDynamicBlockKind>
 
 const MultiplyKind = z.object({
   unitLabel: z.string(),
@@ -204,7 +201,7 @@ export const BlockKind = z.discriminatedUnion('kind', [
   TableKind,
   ConstantKind,
   DivideKind,
-  LambdaKind,
+  HostDynamicBlockKind,
   MultiplyKind,
   RepeatLoopKind,
   SearchLoopKind,
@@ -227,9 +224,10 @@ export const AlgorithmBlock = z.object({
 })
 export type AlgorithmBlock = z.infer<typeof AlgorithmBlock>
 
+/** `generatedAt` is when the file was exported, in UTC; an export always writes it. */
 export const AlgorithmDefinition = z.object({
   name: z.string(),
-  version: z.string(),
+  generatedAt: z.string().optional(),
   nodes: z.array(AlgorithmBlock),
 })
 export type AlgorithmDefinition = z.infer<typeof AlgorithmDefinition>

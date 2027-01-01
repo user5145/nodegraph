@@ -14,7 +14,7 @@ let { range = $bindable(), caption }: Props = $props()
   <legend>{caption}</legend>
   <label>
     <span>Value</span>
-    <input value={range.id.id} aria-label="{caption}: value name" spellcheck="false" onchange={(event) => (range.id = { id: event.currentTarget.value.trim() })} />
+    <input value={range.id} aria-label="{caption}: value name" spellcheck="false" onchange={(event) => (range.id = event.currentTarget.value.trim())} />
   </label>
   <label>
     <span>Unit</span>

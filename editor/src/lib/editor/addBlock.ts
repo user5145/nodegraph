@@ -34,7 +34,7 @@ export function addBlock(
       .map((node) => ({
         x: node.uiPosX,
         y: node.uiPosY,
-        ...cards[node.name.id],
+        ...cards[node.name],
       })),
     canvasBox(
       [

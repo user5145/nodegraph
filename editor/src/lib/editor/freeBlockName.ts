@@ -9,7 +9,7 @@ const BASES: Record<BlockKind['kind'], string> = {
   Multiply: 'product',
   Divide: 'quotient',
   Axes: 'table',
-  Lambda: 'lambda',
+  HostDynamicBlock: 'lambda',
   RepeatLoop: 'repeat',
   SearchLoop: 'search',
 }

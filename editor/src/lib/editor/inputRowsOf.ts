@@ -57,7 +57,7 @@ export function inputRowsOf(block: AlgorithmBlock): InputRow[] {
     case 'Threshold':
       return THRESHOLD_LABELS.map((label, index) => ({
         label,
-        id: block.input[index]?.id ?? '',
+        id: block.input[index] ?? '',
         place: {
           kind: 'input',
           index,
@@ -67,12 +67,12 @@ export function inputRowsOf(block: AlgorithmBlock): InputRow[] {
       return divisionRowsOf(block)
     case 'Sum':
     case 'Multiply':
-    case 'Lambda':
+    case 'HostDynamicBlock':
       return [
         ...block.input.map(
           (input, index): InputRow => ({
             label: `in ${index + 1}`,
-            id: input.id,
+            id: input,
             place: {
               kind: 'input',
               index,
@@ -83,12 +83,12 @@ export function inputRowsOf(block: AlgorithmBlock): InputRow[] {
       ]
     case 'Axes':
       return kind.axes.flatMap((axis, index) =>
-        axis.nameId.id === kind.outputAxis.id
+        axis.nameId === kind.outputAxis
           ? []
           : [
               {
-                label: axis.nameId.id,
-                id: axis.inputId?.id ?? '',
+                label: axis.nameId,
+                id: axis.inputId ?? '',
                 place: {
                   kind: 'axis',
                   index,
@@ -103,8 +103,8 @@ export function inputRowsOf(block: AlgorithmBlock): InputRow[] {
         ...(kind.kind === 'RepeatLoop'
           ? kind.variables.map(
               (variable, index): InputRow => ({
-                label: `${variable.name.id} start`,
-                id: variable.start.id,
+                label: `${variable.name} start`,
+                id: variable.start,
                 place: {
                   kind: 'variableStart',
                   index,
@@ -114,8 +114,8 @@ export function inputRowsOf(block: AlgorithmBlock): InputRow[] {
           : []),
         ...kind.inputs.map(
           (input, index): InputRow => ({
-            label: input.id.id,
-            id: input.source?.id ?? '',
+            label: input.id,
+            id: input.source ?? '',
             place: {
               kind: 'loopInput',
               index,
@@ -132,8 +132,8 @@ function rangeRowsOf(block: AlgorithmBlock): InputRow[] {
   const range = loopRangeOf(block.type)
   if (range === undefined) return []
   return RANGE_PARTS.map((part) => ({
-    label: `${range.id.id} ${RANGE_WORDS[part]}`,
-    id: range[part].id,
+    label: `${range.id} ${RANGE_WORDS[part]}`,
+    id: range[part],
     place: {
       kind: 'range',
       part,
@@ -147,7 +147,7 @@ function divisionRowsOf(block: AlgorithmBlock): InputRow[] {
   return [
     {
       label: 'dividend',
-      id: block.input[0]?.id ?? '',
+      id: block.input[0] ?? '',
       place: {
         kind: 'input',
         index: 0,
@@ -156,7 +156,7 @@ function divisionRowsOf(block: AlgorithmBlock): InputRow[] {
     ...divisors.map(
       (input, index): InputRow => ({
         label: `divisor ${index + 1}`,
-        id: input.id,
+        id: input,
         place: {
           kind: 'input',
           index: index + 1,

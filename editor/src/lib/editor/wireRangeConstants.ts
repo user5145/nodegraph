@@ -23,7 +23,7 @@ export function wireRangeConstants(nodes: AlgorithmBlock[], loop: AlgorithmBlock
   for (const part of RANGE_PARTS) {
     const word = RANGE_WORDS[part]
     const name = numberedName(
-      `${range.id.id}${word[0].toUpperCase()}${word.slice(1)}`,
+      `${range.id}${word[0].toUpperCase()}${word.slice(1)}`,
       takenBlockNames(nodes, scope),
     )
     addConstant(

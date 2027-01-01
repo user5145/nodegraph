@@ -37,7 +37,7 @@ describe('input rows', () => {
   })
 
   it('given a table, when its rows are listed, then only input axes get a row', () => {
-    const table = innerNodes().find((node) => node.name.id === 'fee')
+    const table = innerNodes().find((node) => node.name === 'fee')
 
     expect(inputRowsOf(table ?? lambda('missing', [])).map((row) => row.label)).toEqual([
       'months',
@@ -150,27 +150,21 @@ describe('pipes', () => {
       ...lambda('best', []),
       type: {
         kind: 'SearchLoop' as const,
-        compareBy: 'HIGHER_WINS' as const,
-        score: {
-          id: 'score',
-        },
+        compareBy: 'HigherWins' as const,
+        score: 'score',
         inputs: [],
         candidates: {
           kind: 'Listed' as const,
           slots: [
             {
-              id: {
-                id: 'fat',
-              },
+              id: 'fat',
               unitLabel: '%',
             },
           ],
           candidates: [
             {
               inputs: [
-                {
-                  id: 'lowFat',
-                },
+                'lowFat',
               ],
             },
             {
@@ -336,7 +330,7 @@ describe('inner edge', () => {
       'fee',
     )
 
-    expect(loop.variables[0].update.id).toBe('fee')
+    expect(loop.variables[0].update).toBe('fee')
   })
 
   it('given a block, then a variable, dropped on the new-stop-rule port, when connected, then each makes a rule starting as more than 0; disconnecting one removes it', () => {
@@ -358,10 +352,8 @@ describe('inner edge', () => {
 
     expect(loop.breakWhen).toEqual([
       {
-        condition: 'MORE_THAN',
-        inputId: {
-          id: 'savings.balance',
-        },
+        condition: 'MoreThan',
+        inputId: 'savings.balance',
         value: 0,
       },
     ])
@@ -379,15 +371,9 @@ describe('inner edge', () => {
     )
 
     expect(loop.variables.at(-1)).toEqual({
-      name: {
-        id: 'fee',
-      },
-      start: {
-        id: '',
-      },
-      update: {
-        id: 'fee',
-      },
+      name: 'fee',
+      start: '',
+      update: 'fee',
     })
   })
 
@@ -400,7 +386,7 @@ describe('inner edge', () => {
     connectEdge(loop, newOutput, 'bonus')
     connectEdge(loop, newOutput, 'bonus')
 
-    expect(loop.outputs.map((output) => `${output.name.id}=${output.from.id}`)).toEqual([
+    expect(loop.outputs.map((output) => `${output.name}=${output.from}`)).toEqual([
       'nextBalance=nextBalance',
       'bonus=bonus',
     ])
@@ -415,12 +401,8 @@ describe('inner edge', () => {
     connectEdge(loop, newOutput, 'check.nextBalance')
 
     expect(loop.outputs.at(-1)).toEqual({
-      name: {
-        id: 'nextBalance2',
-      },
-      from: {
-        id: 'check.nextBalance',
-      },
+      name: 'nextBalance2',
+      from: 'check.nextBalance',
     })
   })
 

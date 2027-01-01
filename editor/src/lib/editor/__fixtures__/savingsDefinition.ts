@@ -1,16 +1,13 @@
 import type { AlgorithmBlock, AlgorithmDefinition } from '$lib/editor/algorithmDefinition'
 
-const id = (value: string) => ({
-  id: value,
-})
-
 export const lambda = (name: string, inputs: string[], x = 0, y = 0): AlgorithmBlock => ({
-  name: id(name),
+  name: name,
   type: {
-    kind: 'Lambda',
-    lambdaId: id(name),
+    kind: 'HostDynamicBlock',
+    expectedInputs: [],
+    mockWasm: '',
   },
-  input: inputs.map(id),
+  input: inputs,
   uiPosX: x,
   uiPosY: y,
   minWidth: 0,
@@ -18,13 +15,13 @@ export const lambda = (name: string, inputs: string[], x = 0, y = 0): AlgorithmB
 })
 
 export const threshold = (name: string, inputs: string[], x = 0, y = 0): AlgorithmBlock => ({
-  name: id(name),
+  name: name,
   type: {
     kind: 'Threshold',
     value: 75,
     unitLabel: '%',
   },
-  input: inputs.map(id),
+  input: inputs,
   uiPosX: x,
   uiPosY: y,
   minWidth: 0,
@@ -34,12 +31,12 @@ export const threshold = (name: string, inputs: string[], x = 0, y = 0): Algorit
 const arithmetic =
   (kind: 'Sum' | 'Multiply' | 'Divide') =>
   (name: string, inputs: string[], x = 0, y = 0): AlgorithmBlock => ({
-    name: id(name),
+    name: name,
     type: {
       kind,
       unitLabel: '',
     },
-    input: inputs.map(id),
+    input: inputs,
     uiPosX: x,
     uiPosY: y,
     minWidth: 0,
@@ -52,7 +49,7 @@ export const quotient = arithmetic('Divide')
 
 /** A constant, as the editor adds one: no place or size of its own. */
 export const constant = (name: string, value: number, unitLabel = ''): AlgorithmBlock => ({
-  name: id(name),
+  name: name,
   type: {
     kind: 'Constant',
     value,
@@ -68,25 +65,24 @@ export const constant = (name: string, value: number, unitLabel = ''): Algorithm
 /** A cut-down savings plan: one repeat loop over months, carrying balance, with a lambda, a threshold and a table inside. */
 export const savingsDefinition = (): AlgorithmDefinition => ({
   name: 'savings-plan',
-  version: '1',
   nodes: [
     {
-      name: id('savings'),
+      name: 'savings',
       type: {
         kind: 'RepeatLoop',
         range: {
-          id: id('month'),
+          id: 'month',
           unitLabel: 'mo',
-          start: id('savingsStart'),
-          end: id('savingsEnd'),
-          interval: id('savingsStep'),
+          start: 'savingsStart',
+          end: 'savingsEnd',
+          interval: 'savingsStep',
         },
         inputs: [],
         variables: [
           {
-            name: id('balance'),
-            start: id('deposit'),
-            update: id('nextBalance'),
+            name: 'balance',
+            start: 'deposit',
+            update: 'nextBalance',
           },
         ],
         breakWhen: [],
@@ -111,29 +107,29 @@ export const savingsDefinition = (): AlgorithmDefinition => ({
             20,
           ),
           {
-            name: id('fee'),
+            name: 'fee',
             type: {
               kind: 'Axes',
               axes: [
                 {
-                  nameId: id('months'),
-                  inputId: id('month'),
+                  nameId: 'months',
+                  inputId: 'month',
                   clampMaxValue: null,
                   clampMinValue: null,
                   unitLabel: 'mo',
                 },
                 {
-                  nameId: id('factor'),
+                  nameId: 'factor',
                   inputId: null,
                   clampMaxValue: null,
                   clampMinValue: null,
                   unitLabel: '×',
                 },
               ],
-              outputAxis: id('factor'),
+              outputAxis: 'factor',
               points: [],
-              interpolation: 'STEP',
-              outOfRange: 'OFF',
+              interpolation: 'Step',
+              outOfRange: 'Off',
             },
             input: [],
             uiPosX: 20,
@@ -154,8 +150,8 @@ export const savingsDefinition = (): AlgorithmDefinition => ({
         ],
         outputs: [
           {
-            name: id('nextBalance'),
-            from: id('nextBalance'),
+            name: 'nextBalance',
+            from: 'nextBalance',
           },
         ],
       },

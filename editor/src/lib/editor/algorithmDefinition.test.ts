@@ -4,12 +4,8 @@ import { AlgorithmDefinition } from '$lib/editor/algorithmDefinition'
 import { readJson } from '$lib/readJson'
 import { writeJson } from '$lib/writeJson'
 
-const id = (value: string) => ({
-  id: value,
-})
-
 const block = (name: string, type: object) => ({
-  name: id(name),
+  name,
   type,
   input: [],
   uiPosX: 0,
@@ -21,11 +17,11 @@ const block = (name: string, type: object) => ({
 const repeatLoop = (nodes: object[]) =>
   block('savings', {
     range: {
-      id: id('month'),
+      id: 'month',
       unitLabel: 'mo',
-      start: id('start'),
-      end: id('end'),
-      interval: id('step'),
+      start: 'start',
+      end: 'end',
+      interval: 'step',
     },
     inputs: [],
     variables: [],
@@ -35,28 +31,27 @@ const repeatLoop = (nodes: object[]) =>
     kind: 'RepeatLoop',
   })
 
-const table = (inputId: object | null | undefined) =>
+const table = (inputId: string | null | undefined) =>
   block('interest', {
     axes: [
       {
-        nameId: id('balance'),
+        nameId: 'balance',
         inputId,
         clampMaxValue: null,
         clampMinValue: 0,
         unitLabel: 'EUR',
       },
     ],
-    outputAxis: id('rate'),
+    outputAxis: 'rate',
     points: [],
-    interpolation: 'LINEAR',
-    outOfRange: 'CLAMP',
+    interpolation: 'Linear',
+    outOfRange: 'Clamp',
     kind: 'Axes',
   })
 
 const fileOf = (...nodes: object[]) =>
   JSON.stringify({
     name: 'savings-plan',
-    version: '1',
     nodes,
   })
 
@@ -128,8 +123,37 @@ describe('the definition format', () => {
   })
 
   it('given a table axis, when imported, then its input may be null but not left out', () => {
-    expect(imported(fileOf(table(id('balance'))))).toBe(true)
+    expect(imported(fileOf(table('balance')))).toBe(true)
     expect(imported(fileOf(table(null)))).toBe(true)
     expect(imported(fileOf(table(undefined)))).toBe(false)
+  })
+
+  it('given a lambda, when exported, then it is a host block with no mock Wasm yet', () => {
+    const exported = JSON.parse(writeJson(savingsDefinition(), AlgorithmDefinition))
+
+    const lambda = exported.nodes[0].type.nodes.find(
+      (node: { name: string }) => node.name === 'interest',
+    )
+
+    expect(lambda.type).toEqual({
+      expectedInputs: [],
+      mockWasm: '',
+      kind: 'HostDynamicBlock',
+    })
+  })
+
+  it('given a file with or without its export time, when imported and exported again, then the time is kept as it was', () => {
+    const stamped = JSON.stringify({
+      name: 'savings-plan',
+      generatedAt: '2027-01-01T20:20:08Z',
+      nodes: [],
+    })
+
+    const read = readJson(stamped, AlgorithmDefinition)
+
+    expect(read.ok && JSON.parse(writeJson(read.value, AlgorithmDefinition)).generatedAt).toBe(
+      '2027-01-01T20:20:08Z',
+    )
+    expect(imported(fileOf())).toBe(true)
   })
 })

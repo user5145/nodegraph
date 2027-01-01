@@ -47,7 +47,6 @@ function cardProps(block: AlgorithmBlock, changes: Record<string, unknown> = {})
     path: [],
     definition: {
       name: 'test',
-      version: '1',
       nodes: [
         block,
       ],
@@ -128,7 +127,7 @@ describe('block card', () => {
     )
     flushSync()
 
-    expect(block.input.map((input) => input.id)).toEqual([
+    expect(block.input).toEqual([
       'amount',
       'interest',
     ])
@@ -144,7 +143,7 @@ describe('block card', () => {
 
     ;(card.querySelector('.row .ui-btn') as HTMLButtonElement).click()
 
-    expect(block.input.map((input) => input.id)).toEqual([
+    expect(block.input).toEqual([
       'interest',
     ])
   })
@@ -176,7 +175,7 @@ describe('block card', () => {
 
     ;(card.querySelector('.row .ui-btn') as HTMLButtonElement).click()
 
-    expect(block.input[0].id).toBe('')
+    expect(block.input[0]).toBe('')
   })
 
   it('given a pipe from interest, when dropped on the second input, then that input reads interest', () => {
@@ -189,7 +188,7 @@ describe('block card', () => {
       }),
     )
 
-    expect(block.input[1].id).toBe('interest')
+    expect(block.input[1]).toBe('interest')
   })
 
   it('given a problem naming it, when shown, then the card shows the problem as text', () => {
@@ -664,7 +663,6 @@ describe('constants in rows', () => {
   it("given a lambda's spare row, when its # is pressed, then a constant goes there, shows in the row with its name ready to type over, and never as a card", async () => {
     const definition = $state({
       name: 'test',
-      version: '1',
       nodes: [
         lambda('amount', []),
       ],
@@ -675,13 +673,11 @@ describe('constants in rows', () => {
     await settle()
 
     expect(definition.nodes.map((node) => node.type.kind)).toEqual([
-      'Lambda',
+      'HostDynamicBlock',
       'Constant',
     ])
     expect(definition.nodes[0].input).toEqual([
-      {
-        id: 'constant1',
-      },
+      'constant1',
     ])
     expect(canvas.querySelectorAll('article')).toHaveLength(1)
     expect(chipText(canvas)).toBe('constant1 = 0')
@@ -693,7 +689,6 @@ describe('constants in rows', () => {
   it('given a row holding a constant, when a value is committed in its popup, then the constant holds it', async () => {
     const definition = $state({
       name: 'test',
-      version: '1',
       nodes: [
         lambda('amount', [
           'step',
@@ -725,7 +720,6 @@ describe('constants in rows', () => {
   it("given a threshold's row holding a constant, when Remove is pressed in its popup, then the row reads nothing and the constant is gone", async () => {
     const definition = $state({
       name: 'test',
-      version: '1',
       nodes: [
         threshold('gate', [
           'step',
@@ -743,19 +737,16 @@ describe('constants in rows', () => {
     ;(document.querySelector('[aria-label="Remove constant step"]') as HTMLElement).click()
     await settle()
 
-    expect(definition.nodes.map((node) => node.name.id)).toEqual([
+    expect(definition.nodes.map((node) => node.name)).toEqual([
       'gate',
       'amount',
     ])
-    expect(definition.nodes[0].input[0]).toEqual({
-      id: '',
-    })
+    expect(definition.nodes[0].input[0]).toEqual('')
   })
 
   it('given a row holding a constant, when its block is deleted, then the constant goes too', () => {
     const definition = $state({
       name: 'test',
-      version: '1',
       nodes: [
         lambda('amount', [
           'step',
@@ -783,13 +774,9 @@ describe('a loop input on its card', () => {
     const savings = definition.nodes[0]
     if (savings.type.kind !== 'RepeatLoop') throw new Error('the fixture starts with a repeat loop')
     savings.type.inputs.push({
-      id: {
-        id: 'rate',
-      },
+      id: 'rate',
       unitLabel: '',
-      source: {
-        id: 'rateValue',
-      },
+      source: 'rateValue',
     })
     const requests: RenameRequest[] = []
     const canvas = render(AlgorithmCanvas, {

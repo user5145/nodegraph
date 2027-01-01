@@ -84,7 +84,7 @@ describe('input rows', () => {
       '',
     )
 
-    expect(loopOf(block).variables[0].start.id).toBe('')
+    expect(loopOf(block).variables[0].start).toBe('')
   })
 })
 
@@ -96,7 +96,7 @@ describe('connecting an input', () => {
 
     connectInput(block, spare, 'bonus')
 
-    expect(block.input.map((input) => input.id)).toEqual([
+    expect(block.input).toEqual([
       'interest',
       'bonus',
     ])
@@ -119,7 +119,7 @@ describe('connecting an input', () => {
       '',
     )
 
-    expect(block.input.map((input) => input.id)).toEqual([
+    expect(block.input).toEqual([
       'a',
       'c',
     ])
@@ -224,12 +224,8 @@ describe('connecting an input', () => {
     )
 
     expect(share.input).toEqual([
-      {
-        id: '',
-      },
-      {
-        id: 'distance',
-      },
+      '',
+      'distance',
     ])
   })
 
@@ -249,7 +245,7 @@ describe('connecting an input', () => {
       '',
     )
 
-    expect(block.input.map((input) => input.id)).toEqual([
+    expect(block.input).toEqual([
       '',
       'b',
       'c',
@@ -273,31 +269,19 @@ describe('connecting an input', () => {
 
     expect(loopOf(block).inputs).toEqual([
       {
-        id: {
-          id: 'tax',
-        },
+        id: 'tax',
         unitLabel: '',
-        source: {
-          id: 'other.tax',
-        },
+        source: 'other.tax',
       },
       {
-        id: {
-          id: 'interest2',
-        },
+        id: 'interest2',
         unitLabel: '',
-        source: {
-          id: 'other.interest',
-        },
+        source: 'other.interest',
       },
       {
-        id: {
-          id: 'month2',
-        },
+        id: 'month2',
         unitLabel: '',
-        source: {
-          id: 'month',
-        },
+        source: 'month',
       },
     ])
   })

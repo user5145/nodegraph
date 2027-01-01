@@ -42,7 +42,7 @@ export function canvasBox(nodes: AlgorithmBlock[], loop: AlgorithmBlock | null):
     // Shown in the row reading it, a constant has no card.
     if (node.type.kind === 'Constant') continue
     const card = cardSize(node)
-    cards[node.name.id] = card
+    cards[node.name] = card
     width = Math.max(width, node.uiPosX + card.width + CARD.margin)
     height = Math.max(height, node.uiPosY + card.height + CARD.margin)
   }

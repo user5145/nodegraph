@@ -56,7 +56,7 @@ export function edgeRowsOf(loop: BlockKind): EdgeRow[] {
     return [
       heading('Variables after each run'),
       ...loop.variables.map((variable, index) =>
-        port(variable.name.id, variable.update.id, {
+        port(variable.name, variable.update, {
           kind: 'variable',
           index,
         }),
@@ -66,7 +66,7 @@ export function edgeRowsOf(loop: BlockKind): EdgeRow[] {
       }),
       heading('Stop when, after a run'),
       ...loop.breakWhen.map((rule, index) =>
-        port(`stop rule ${index + 1}`, rule.inputId.id, {
+        port(`stop rule ${index + 1}`, rule.inputId, {
           kind: 'stopRule',
           index,
         }),
@@ -86,7 +86,7 @@ export function edgeRowsOf(loop: BlockKind): EdgeRow[] {
   if (loop.kind === 'SearchLoop')
     return [
       heading('Best candidate by'),
-      port('score', loop.score.id, {
+      port('score', loop.score, {
         kind: 'score',
       }),
       ...outputRows(loop.outputs),
@@ -98,7 +98,7 @@ function outputRows(outputs: LoopOutput[]): EdgeRow[] {
   return [
     heading('Outputs'),
     ...outputs.map((output, index) =>
-      port(output.name.id, output.from.id, {
+      port(output.name, output.from, {
         kind: 'output',
         index,
       }),

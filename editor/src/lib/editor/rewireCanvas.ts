@@ -17,12 +17,8 @@ export function rewireCanvas(nodes: AlgorithmBlock[], loop: AlgorithmBlock | nul
 }
 
 function rewired(ref: IdRef, rename: Rename): IdRef {
-  const id = rename(ref.id)
-  return id === ref.id
-    ? ref
-    : {
-        id,
-      }
+  const id = rename(ref)
+  return id === ref ? ref : id
 }
 
 function rewireReads(node: AlgorithmBlock, rename: Rename) {

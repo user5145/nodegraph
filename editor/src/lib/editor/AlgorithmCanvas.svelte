@@ -78,7 +78,7 @@ const edgeRows = $derived(loopKind === null ? [] : edgeRowsOf(loopKind))
 // A stop rule may read the loop's own variables, besides a pipe from a block inside.
 const ownVariables = $derived(
   loop !== undefined && loop.type.kind === 'RepeatLoop'
-    ? loop.type.variables.map((variable) => `${loop?.name.id}.${variable.name.id}`)
+    ? loop.type.variables.map((variable) => `${loop?.name}.${variable.name}`)
     : [],
 )
 // Done here, where the blocks are owned: a constant is one of them.
@@ -86,7 +86,7 @@ const ports = $derived(constantPortsOf(nodes, loopKind, scope))
 const byName = $derived(
   new Map(
     nodes.map((node) => [
-      node.name.id,
+      node.name,
       node,
     ]),
   ),
@@ -226,7 +226,7 @@ function renamePart(place: EdgePlace, from: string, to: string) {
   onrename({
     what: place.kind,
     path: path.slice(0, -1),
-    loop: loop.name.id,
+    loop: loop.name,
     from,
     to,
   })
@@ -266,7 +266,7 @@ function remove(index: number) {
             <span class="newRule">
               {#key loopKind?.kind === 'RepeatLoop' ? loopKind.breakWhen.length : 0}
               <Select
-                label="{loop?.name.id}: add a stop rule on a variable"
+                label="{loop?.name}: add a stop rule on a variable"
                 placeholder="variable"
                 options={ownVariables.map((variable) => ({ value: variable, label: variable.slice(variable.indexOf('.') + 1) }))}
                 onValueChange={(variable) => connectHere({ kind: 'newStopRule' }, variable)}
@@ -289,7 +289,7 @@ function remove(index: number) {
                 bind:rule={loopKind.breakWhen[edgeRow.place.index]}
                 blocks={scope.blocks}
                 variables={ownVariables}
-                label="{loop?.name.id} {edgeRow.label}"
+                label="{loop?.name} {edgeRow.label}"
                 onremove={() => connectHere(edgeRow.place, '')}
               />
             {:else if edgeRow.place.kind === 'newStopRule'}
@@ -303,7 +303,7 @@ function remove(index: number) {
                 <LoopPartName
                   part={edgeRow.place.kind}
                   name={edgeRow.label}
-                  loop={loop.name.id}
+                  loop={loop.name}
                   nameProblem={(name) => partNameProblem(edgeRow.place, name, edgeRow.label)}
                   onrename={(to) => renamePart(edgeRow.place, edgeRow.label, to)}
                 />
@@ -340,13 +340,13 @@ function remove(index: number) {
       {definition}
       {scope}
       {problems}
-      size={box.cards[block.name.id]}
+      size={box.cards[block.name]}
       {zoom}
       {selectedLoop}
       {highlighted}
       {keptInputs}
-      pipeHandle={(id, output) => pipeDrag(block.name.id, id, output)}
-      nameProblem={(name) => renameProblem(name, block.name.id, nodes, scope)}
+      pipeHandle={(id, output) => pipeDrag(block.name, id, output)}
+      nameProblem={(name) => renameProblem(name, block.name, nodes, scope)}
       {ports}
       {onrename}
       ondelete={() => remove(index)}

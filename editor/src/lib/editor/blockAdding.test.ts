@@ -138,7 +138,7 @@ describe('adding a block', () => {
     if (savings.kind !== 'RepeatLoop') throw new Error('fixture changed')
     const added = savings.nodes.at(-1)
     expect(key).toBe('savings/threshold1')
-    expect(added?.name.id).toBe('threshold1')
+    expect(added?.name).toBe('threshold1')
     expect(added?.type.kind).toBe('Threshold')
     expect(added?.uiPosY).toBe(20)
     expect(added?.uiPosX).toBeGreaterThanOrEqual(560 + 240 + 40)
@@ -151,21 +151,15 @@ describe('adding a block', () => {
 
     addBlock(definition, [], 'RepeatLoop', [])
 
-    const added = definition.nodes.find((node) => node.name.id === 'repeat1')
+    const added = definition.nodes.find((node) => node.name === 'repeat1')
     expect(added?.type).toMatchObject({
       kind: 'RepeatLoop',
       nodes: [],
       outputs: [],
       range: {
-        start: {
-          id: 'runFrom',
-        },
-        end: {
-          id: 'runTo',
-        },
-        interval: {
-          id: 'runEvery',
-        },
+        start: 'runFrom',
+        end: 'runTo',
+        interval: 'runEvery',
       },
     })
     expect(scopeOf(definition, []).blocks).toContain('savings.nextBalance')
@@ -180,7 +174,7 @@ describe('adding a block', () => {
         [
           'nowhere',
         ],
-        'Lambda',
+        'HostDynamicBlock',
         [],
       ),
     ).toBe('')

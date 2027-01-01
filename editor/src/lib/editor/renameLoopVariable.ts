@@ -15,13 +15,11 @@ export function renameLoopVariable(
 ) {
   const levels = canvasesAlong(nodes, path)
   if (levels.length !== path.length + 1) return
-  const loop = levels[levels.length - 1].nodes.find((node) => node.name.id === loopName)
+  const loop = levels[levels.length - 1].nodes.find((node) => node.name === loopName)
   if (loop === undefined || loop.type.kind !== 'RepeatLoop') return
-  const variable = loop.type.variables.find((candidate) => candidate.name.id === from)
+  const variable = loop.type.variables.find((candidate) => candidate.name === from)
   if (variable === undefined) return
-  variable.name = {
-    id: to,
-  }
+  variable.name = to
   const old = `${loopName}.${from}`
   rewireInside(loop, loopName, (id) => (id === old ? `${loopName}.${to}` : id))
 }

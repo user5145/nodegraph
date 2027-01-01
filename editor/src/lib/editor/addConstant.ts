@@ -15,9 +15,7 @@ export function addConstant(
   value: number,
 ) {
   nodes.push({
-    name: {
-      id: name,
-    },
+    name: name,
     type: {
       kind: 'Constant',
       value,

@@ -4,18 +4,18 @@ import type { BlockKind } from '$lib/editor/algorithmDefinition'
 export function loopValuesOf(loop: BlockKind): string[] {
   if (loop.kind === 'RepeatLoop')
     return [
-      ...loop.inputs.map((input) => input.id.id),
-      loop.range.id.id,
+      ...loop.inputs.map((input) => input.id),
+      loop.range.id,
     ]
   if (loop.kind !== 'SearchLoop') return []
   const candidateValues =
     loop.candidates.kind === 'Listed'
-      ? loop.candidates.slots.map((slot) => slot.id.id)
+      ? loop.candidates.slots.map((slot) => slot.id)
       : [
-          loop.candidates.range.id.id,
+          loop.candidates.range.id,
         ]
   return [
-    ...loop.inputs.map((input) => input.id.id),
+    ...loop.inputs.map((input) => input.id),
     ...candidateValues,
     'candidate',
   ]

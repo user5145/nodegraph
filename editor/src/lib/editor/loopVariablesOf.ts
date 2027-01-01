@@ -7,7 +7,7 @@ export function loopVariablesOf(nodes: AlgorithmBlock[]): string[] {
     if (kind.kind === 'SearchLoop') return loopVariablesOf(kind.nodes)
     if (kind.kind !== 'RepeatLoop') return []
     return [
-      ...kind.variables.map((variable) => `${node.name.id}.${variable.name.id}`),
+      ...kind.variables.map((variable) => `${node.name}.${variable.name}`),
       ...loopVariablesOf(kind.nodes),
     ]
   })

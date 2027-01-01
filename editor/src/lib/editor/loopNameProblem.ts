@@ -31,22 +31,22 @@ export function loopNameProblem(
   const own = blockNameProblem(name, part === 'input' ? kind.nodes : [])
   if (own !== '') return own
   return takenBeside(kind, part).includes(name)
-    ? `${loop.name.id} already ${TAKEN[part]} ${name}.`
+    ? `${loop.name} already ${TAKEN[part]} ${name}.`
     : ''
 }
 
 function takenBeside(loop: LoopKind, part: LoopPart): string[] {
   if (part === 'input') return loopValuesOf(loop)
   if (part === 'variable')
-    return loop.kind === 'RepeatLoop' ? loop.variables.map((variable) => variable.name.id) : []
+    return loop.kind === 'RepeatLoop' ? loop.variables.map((variable) => variable.name) : []
   const range =
     loop.kind === 'SearchLoop' && loop.candidates.kind === 'Ranged'
       ? [
-          loop.candidates.range.id.id,
+          loop.candidates.range.id,
         ]
       : []
   return [
-    ...loop.outputs.map((output) => output.name.id),
+    ...loop.outputs.map((output) => output.name),
     ...range,
   ]
 }

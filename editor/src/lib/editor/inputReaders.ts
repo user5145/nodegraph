@@ -25,7 +25,7 @@ function collect(
   around: Around,
   readers: Map<string, string[]>,
 ) {
-  const blocks = new Set(nodes.map((node) => node.name.id))
+  const blocks = new Set(nodes.map((node) => node.name))
   const provided = new Set([
     ...blocks,
     ...(loop === null ? [] : loopValuesOf(loop)),
@@ -36,9 +36,9 @@ function collect(
       const known = readers.get(id)
       if (known === undefined)
         readers.set(id, [
-          blockKey(path, node.name.id),
+          blockKey(path, node.name),
         ])
-      else known.push(blockKey(path, node.name.id))
+      else known.push(blockKey(path, node.name))
     }
     const kind = node.type
     if (!isLoop(kind)) continue
@@ -47,8 +47,8 @@ function collect(
         ? new Map([
             ...around,
             [
-              node.name.id,
-              new Set(kind.variables.map((variable) => variable.name.id)),
+              node.name,
+              new Set(kind.variables.map((variable) => variable.name)),
             ],
           ])
         : around
@@ -57,7 +57,7 @@ function collect(
       kind,
       [
         ...path,
-        node.name.id,
+        node.name,
       ],
       inside,
       readers,

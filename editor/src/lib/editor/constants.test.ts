@@ -11,13 +11,12 @@ import { wiresOf } from './wiresOf'
 
 // Constants: blocks of a canvas in the definition, each held by the one input row reading it.
 
-const names = (nodes: AlgorithmBlock[]) => nodes.map((node) => node.name.id)
+const names = (nodes: AlgorithmBlock[]) => nodes.map((node) => node.name)
 
 const scopeOfTop = (nodes: AlgorithmBlock[]) =>
   scopeOf(
     {
       name: 'test',
-      version: '1',
       nodes,
     },
     [],
@@ -44,12 +43,8 @@ describe('adding a constant to a row', () => {
 
     expect(nodes[1]).toEqual(constant('step', 5))
     expect(amount.input).toEqual([
-      {
-        id: 'income',
-      },
-      {
-        id: 'step',
-      },
+      'income',
+      'step',
     ])
   })
 
@@ -69,7 +64,6 @@ describe('adding a constant to a row', () => {
 describe('a new loop', () => {
   const emptyDefinition = (): AlgorithmDefinition => ({
     name: 'test',
-    version: '1',
     nodes: [],
   })
 
@@ -80,19 +74,11 @@ describe('a new loop', () => {
 
     const loop = definition.nodes[0]
     expect(loop.type.kind === 'RepeatLoop' && loop.type.range).toEqual({
-      id: {
-        id: 'run',
-      },
+      id: 'run',
       unitLabel: '',
-      start: {
-        id: 'runFrom',
-      },
-      end: {
-        id: 'runTo',
-      },
-      interval: {
-        id: 'runEvery',
-      },
+      start: 'runFrom',
+      end: 'runTo',
+      interval: 'runEvery',
     })
     expect(definition.nodes.slice(1)).toEqual([
       constant('runFrom', 1),
@@ -159,22 +145,14 @@ describe('dropping constants nothing reads', () => {
     if (savings.type.kind !== 'RepeatLoop') throw new Error('the fixture starts with a repeat loop')
     definition.nodes.push(constant('startBalance', 100), constant('unread', 0))
     savings.type.inputs.push({
-      id: {
-        id: 'start',
-      },
+      id: 'start',
       unitLabel: 'EUR',
-      source: {
-        id: 'startBalance',
-      },
+      source: 'startBalance',
     })
     savings.type.nodes.push(constant('limit', 5), constant('letGo', 1))
     savings.type.outputs.push({
-      name: {
-        id: 'limit',
-      },
-      from: {
-        id: 'limit',
-      },
+      name: 'limit',
+      from: 'limit',
     })
 
     dropUnreadConstants(definition.nodes, null)

@@ -2,9 +2,9 @@ import type { AlgorithmBlock } from '$lib/editor/algorithmDefinition'
 
 /** What a block makes readable beside it: its name, or a loop's `loop.output` values. */
 export function exportsOf(node: AlgorithmBlock): string[] {
-  const name = node.name.id
+  const name = node.name
   const kind = node.type
-  if (kind.kind === 'RepeatLoop') return kind.outputs.map((output) => `${name}.${output.name.id}`)
+  if (kind.kind === 'RepeatLoop') return kind.outputs.map((output) => `${name}.${output.name}`)
   if (kind.kind !== 'SearchLoop')
     return [
       name,
@@ -12,12 +12,12 @@ export function exportsOf(node: AlgorithmBlock): string[] {
   const ranged =
     kind.candidates.kind === 'Ranged'
       ? [
-          `${name}.${kind.candidates.range.id.id}`,
+          `${name}.${kind.candidates.range.id}`,
         ]
       : []
   return [
     `${name}.winner`,
     ...ranged,
-    ...kind.outputs.map((output) => `${name}.${output.name.id}`),
+    ...kind.outputs.map((output) => `${name}.${output.name}`),
   ]
 }

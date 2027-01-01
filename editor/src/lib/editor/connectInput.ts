@@ -24,36 +24,22 @@ export function connectInput(block: AlgorithmBlock, place: InputPlace, id: strin
   const kind = block.type
   if (place.kind === 'input') {
     if (id === '' && goesWhenDisconnected(kind, place.index)) block.input.splice(place.index, 1)
-    else
-      block.input[place.index] = {
-        id,
-      }
-  } else if (place.kind === 'axis' && kind.kind === 'Axes')
-    kind.axes[place.index].inputId = {
-      id,
-    }
+    else block.input[place.index] = id
+  } else if (place.kind === 'axis' && kind.kind === 'Axes') kind.axes[place.index].inputId = id
   else if (place.kind === 'range') {
     const range = loopRangeOf(kind)
-    if (range !== undefined)
-      range[place.part] = {
-        id,
-      }
+    if (range !== undefined) range[place.part] = id
   } else if (place.kind === 'variableStart' && kind.kind === 'RepeatLoop')
-    kind.variables[place.index].start = {
-      id,
-    }
+    kind.variables[place.index].start = id
   else if (place.kind === 'loopInput' && isLoop(kind)) {
     if (id === '') kind.inputs.splice(place.index, 1)
-    else
-      kind.inputs[place.index].source = {
-        id,
-      }
+    else kind.inputs[place.index].source = id
   } else if (place.kind === 'spare' && id !== '') addInput(block, id)
 }
 
 function goesWhenDisconnected(kind: BlockKind, index: number): boolean {
   switch (kind.kind) {
-    case 'Lambda':
+    case 'HostDynamicBlock':
     case 'Sum':
     case 'Multiply':
       return true
@@ -67,28 +53,19 @@ function goesWhenDisconnected(kind: BlockKind, index: number): boolean {
 function addInput(block: AlgorithmBlock, id: string) {
   const kind = block.type
   // The spare row of a division is always a divisor, even before the dividend's place is stored.
-  if (kind.kind === 'Divide' && block.input.length === 0)
-    block.input.push({
-      id: '',
-    })
+  if (kind.kind === 'Divide' && block.input.length === 0) block.input.push('')
   if (
-    kind.kind === 'Lambda' ||
+    kind.kind === 'HostDynamicBlock' ||
     kind.kind === 'Sum' ||
     kind.kind === 'Multiply' ||
     kind.kind === 'Divide'
   )
-    block.input.push({
-      id,
-    })
+    block.input.push(id)
   else if (isLoop(kind))
     kind.inputs.push({
-      id: {
-        id: freeLoopInputName(kind, id),
-      },
+      id: freeLoopInputName(kind, id),
       unitLabel: '',
-      source: {
-        id,
-      },
+      source: id,
     })
 }
 
@@ -99,7 +76,7 @@ function freeLoopInputName(loop: LoopKind, source: string): string {
     source.slice(source.lastIndexOf('.') + 1),
     new Set([
       ...loopValuesOf(loop),
-      ...loop.nodes.map((node) => node.name.id),
+      ...loop.nodes.map((node) => node.name),
       ...NAME_RULES.reserved,
     ]),
   )

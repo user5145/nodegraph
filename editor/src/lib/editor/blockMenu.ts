@@ -47,7 +47,7 @@ export const BLOCK_MENU: BlockMenuGroup[] = [
     name: 'Host code',
     items: [
       {
-        kind: 'Lambda',
+        kind: 'HostDynamicBlock',
         label: 'Lambda',
         description: "Runs the host's code of the same name",
       },

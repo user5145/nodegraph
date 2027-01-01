@@ -7,7 +7,7 @@ import type { Scope } from './scopeOf'
  */
 export function takenBlockNames(nodes: AlgorithmBlock[], scope: Scope): ReadonlySet<string> {
   return new Set([
-    ...nodes.map((node) => node.name.id),
+    ...nodes.map((node) => node.name),
     ...scope.loopValues,
     ...scope.runInputs,
   ])

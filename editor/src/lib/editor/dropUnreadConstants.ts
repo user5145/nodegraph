@@ -21,7 +21,7 @@ export function dropUnreadConstants(nodes: AlgorithmBlock[], loop: BlockKind | n
     ...edgeReads,
   ])
   // Rebuilt once rather than spliced per constant, which would be quadratic.
-  const kept = nodes.filter((node) => node.type.kind !== 'Constant' || read.has(node.name.id))
+  const kept = nodes.filter((node) => node.type.kind !== 'Constant' || read.has(node.name))
   if (kept.length < nodes.length) nodes.splice(0, nodes.length, ...kept)
   for (const node of nodes) {
     if (isLoop(node.type)) dropUnreadConstants(node.type.nodes, node.type)

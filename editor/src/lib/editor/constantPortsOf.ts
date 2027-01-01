@@ -29,9 +29,9 @@ export function constantPortsOf(
         node.type.kind === 'Constant'
           ? [
               [
-                node.name.id,
+                node.name,
                 {
-                  name: node.name.id,
+                  name: node.name,
                   value: node.type.value,
                   unitLabel: node.type.unitLabel,
                 },
@@ -52,7 +52,7 @@ export function constantPortsOf(
       dropUnreadConstants(nodes, loop)
     },
     set: (name, value, unitLabel) => {
-      const kind = nodes.find((node) => node.name.id === name)?.type
+      const kind = nodes.find((node) => node.name === name)?.type
       if (kind?.kind !== 'Constant') return
       kind.value = value
       kind.unitLabel = unitLabel

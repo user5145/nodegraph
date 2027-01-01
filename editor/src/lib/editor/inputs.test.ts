@@ -65,15 +65,9 @@ describe('who reads what the run brings', () => {
     if (savings.kind !== 'RepeatLoop' || check.type.kind !== 'RepeatLoop')
       throw new Error('fixture changed')
     check.type.variables.push({
-      name: {
-        id: 'seen',
-      },
-      start: {
-        id: '',
-      },
-      update: {
-        id: '',
-      },
+      name: 'seen',
+      start: '',
+      update: '',
     })
     savings.nodes.push(check)
 

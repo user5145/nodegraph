@@ -95,16 +95,16 @@ let card = $state<HTMLElement>()
 let justAdded = $state('')
 let draft = $state('')
 
-const key = $derived(blockKey(path, block.name.id))
+const key = $derived(blockKey(path, block.name))
 const canvasKey = $derived(path.join('/'))
 const rows = $derived(inputRowsOf(block))
 const outputs = $derived(outputRowsOf(block))
 const loopKind = $derived(isLoop(block.type) ? block.type : undefined)
 const innerPath = $derived([
   ...path,
-  block.name.id,
+  block.name,
 ])
-const mine = $derived(problemsNamed(block.name.id))
+const mine = $derived(problemsNamed(block.name))
 const summary = $derived(blockSummary(block, ports.named))
 const draftProblem = $derived(renaming ? nameProblem(draft.trim()) : '')
 
@@ -154,7 +154,7 @@ const resizeCard = dragHandle({
 
 function startRename() {
   if (renaming) return
-  draft = block.name.id
+  draft = block.name
   renaming = true
 }
 
@@ -189,7 +189,7 @@ function leaveName() {
 
 function finishRename(refocus: boolean) {
   const name = draft.trim()
-  const from = block.name.id
+  const from = block.name
   stopRename(refocus)
   if (name !== from)
     onrename({
@@ -222,7 +222,7 @@ async function stopRename(refocus: boolean) {
   style:top="{block.uiPosY}px"
   style:width="{size.width}px"
   style:min-height="{size.height}px"
-  aria-label="{KIND_LABELS[block.type.kind]} {block.name.id}"
+  aria-label="{KIND_LABELS[block.type.kind]} {block.name}"
 >
   <!-- Mouse and touch only: cards are not moved by keyboard. -->
   <div class="header" role="presentation" style:height="{CARD.header}px" {@attach moveCard}>
@@ -234,7 +234,7 @@ async function stopRename(refocus: boolean) {
           contenteditable="plaintext-only"
           role="textbox"
           tabindex="0"
-          aria-label="New name for {block.name.id}"
+          aria-label="New name for {block.name}"
           aria-invalid={draftProblem !== ''}
           aria-describedby={draftProblem === '' ? undefined : nameProblemId}
           spellcheck="false"
@@ -250,10 +250,10 @@ async function stopRename(refocus: boolean) {
           class="name"
           id={nameId}
           data-rename={key}
-          aria-label="{block.name.id}: rename"
+          aria-label="{block.name}: rename"
           title="Click to rename, drag to move"
           onclick={startRename}
-        >{block.name.id}</Button>
+        >{block.name}</Button>
       {/if}
       <span class="kind">{KIND_LABELS[block.type.kind]}</span>
     </span>
@@ -269,7 +269,7 @@ async function stopRename(refocus: boolean) {
       style:top="{CARD.header / 2 - 8}px"
       title="Drag onto another block's input to connect a pipe"
       aria-hidden="true"
-      {@attach pipeHandle(block.name.id, -1)}
+      {@attach pipeHandle(block.name, -1)}
     ></span>
   {/if}
 
@@ -301,7 +301,7 @@ async function stopRename(refocus: boolean) {
         <div class="loop-outputs" style:max-width="{CARD.searchEdge}px">
           {#each outputs as output, index (output)}
             <div class="row output" style:height="{CARD.row}px">
-              <span class="label" title={output}>{output.slice(block.name.id.length + 1)}</span>
+              <span class="label" title={output}>{output.slice(block.name.length + 1)}</span>
               <span
                 class="outdot"
                 title="Drag onto an input to connect {output}"
@@ -341,7 +341,7 @@ async function stopRename(refocus: boolean) {
     style:height="{CARD.row}px"
     data-port
     data-canvas={canvasKey}
-    data-block={block.name.id}
+    data-block={block.name}
     {@attach pipeTarget((id) => connectInput(block, row.place, id))}
   >
     <span class="port" class:piped={scope.blocks.includes(row.id)} aria-hidden="true"></span>
@@ -351,9 +351,9 @@ async function stopRename(refocus: boolean) {
         part="input"
         name={row.label}
         unit={loopKind.inputs[index]?.unitLabel ?? ''}
-        loop={block.name.id}
+        loop={block.name}
         nameProblem={(name) => loopNameProblem(block, 'input', name, row.label)}
-        onrename={(to) => onrename({ what: 'input', path, loop: block.name.id, from: row.label, to })}
+        onrename={(to) => onrename({ what: 'input', path, loop: block.name, from: row.label, to })}
         onunit={(unit) => setInputUnit(index, unit)}
       />
     {:else}
@@ -363,7 +363,7 @@ async function stopRename(refocus: boolean) {
       {#if constant}
         <ConstantPort
           {constant}
-          label="{block.name.id}: {row.label}"
+          label="{block.name}: {row.label}"
           startOpen={justAdded === constant.name}
           problems={problemsNamed(constant.name).map((problem) => problem.message)}
           nameProblem={(name) => ports.nameProblem(name, constant.name)}
@@ -372,12 +372,12 @@ async function stopRename(refocus: boolean) {
           onremove={() => ports.remove(block, row.place)}
         />
       {:else}
-        <SourcePicker id={row.id} label="{block.name.id}: {row.label}" {scope} onchange={(id) => connectInput(block, row.place, id)} />
+        <SourcePicker id={row.id} label="{block.name}: {row.label}" {scope} onchange={(id) => connectInput(block, row.place, id)} />
         <Button
           type="button"
           variant="secondary"
           class="add-constant"
-          aria-label="{block.name.id}: {row.label}: add a constant"
+          aria-label="{block.name}: {row.label}: add a constant"
           title="Add a constant"
           onclick={() => (justAdded = ports.add(block, row.place))}
         >

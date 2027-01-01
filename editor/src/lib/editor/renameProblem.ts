@@ -16,7 +16,7 @@ export function renameProblem(
   if (name === current) return ''
   const own = blockNameProblem(
     name,
-    nodes.filter((node) => node.name.id !== current),
+    nodes.filter((node) => node.name !== current),
   )
   if (own !== '') return own
   if (scope.loopValues.includes(name)) return `${name} is a value of the loop here.`

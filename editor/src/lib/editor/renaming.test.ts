@@ -24,8 +24,8 @@ const loopOf = (
   if (block?.type.kind !== 'RepeatLoop') throw new Error('fixture changed')
   return block.type
 }
-const named = (nodes: AlgorithmBlock[], name: string) => nodes.find((node) => node.name.id === name)
-const ids = (block: AlgorithmBlock | undefined) => block?.input.map((input) => input.id)
+const named = (nodes: AlgorithmBlock[], name: string) => nodes.find((node) => node.name === name)
+const ids = (block: AlgorithmBlock | undefined) => block?.input
 
 describe('renaming a block', () => {
   it('given a block read beside it and by its loop, when renamed, then those reads follow and the output keeps its name', () => {
@@ -43,20 +43,15 @@ describe('renaming a block', () => {
     const savings = loopOf(named(definition.nodes, 'savings'))
     const renamed = named(savings.nodes, 'leftover')
     expect(renamed?.type).toEqual({
-      kind: 'Lambda',
-      lambdaId: {
-        id: 'leftover',
-      },
+      kind: 'HostDynamicBlock',
+      expectedInputs: [],
+      mockWasm: '',
     })
-    expect(savings.variables[0].update.id).toBe('leftover')
+    expect(savings.variables[0].update).toBe('leftover')
     expect(savings.outputs).toEqual([
       {
-        name: {
-          id: 'nextBalance',
-        },
-        from: {
-          id: 'leftover',
-        },
+        name: 'nextBalance',
+        from: 'leftover',
       },
     ])
     expect(ids(named(definition.nodes, 'report'))).toEqual([
@@ -79,7 +74,7 @@ describe('renaming a block', () => {
       'fund.nextBalance',
     ])
     expect(ids(named(fund.nodes, 'nextBalance'))?.[0]).toBe('fund.balance')
-    expect(fund.outputs[0].name.id).toBe('nextBalance')
+    expect(fund.outputs[0].name).toBe('nextBalance')
   })
 
   it("given a constant a loop's range reads, when renamed, then the range reads the new name", () => {
@@ -89,9 +84,9 @@ describe('renaming a block', () => {
 
     const range = loopOf(definition.nodes[0]).range
     expect([
-      range.start.id,
-      range.end.id,
-      range.interval.id,
+      range.start,
+      range.end,
+      range.interval,
     ]).toEqual([
       'savingsStart',
       'savingsEnd',
@@ -153,9 +148,7 @@ describe('renaming an output or a variable', () => {
     }
     if (best.type.kind !== 'SearchLoop') throw new Error('fixture changed')
     best.type.nodes.push(savings)
-    best.type.score = {
-      id: 'savings.nextBalance',
-    }
+    best.type.score = 'savings.nextBalance'
     const nodes = [
       best,
     ]
@@ -170,8 +163,8 @@ describe('renaming an output or a variable', () => {
       'left',
     )
 
-    expect(loopOf(savings).outputs[0].name.id).toBe('left')
-    expect(best.type.score.id).toBe('savings.left')
+    expect(loopOf(savings).outputs[0].name).toBe('left')
+    expect(best.type.score).toBe('savings.left')
   })
 
   it("given stop rules on a block inside and on the loop's variable, when those are renamed, then the rules follow", () => {
@@ -179,17 +172,13 @@ describe('renaming an output or a variable', () => {
     const savings = loopOf(definition.nodes[0])
     savings.breakWhen.push(
       {
-        condition: 'AT_MOST',
-        inputId: {
-          id: 'nextBalance',
-        },
+        condition: 'AtMost',
+        inputId: 'nextBalance',
         value: 0,
       },
       {
-        condition: 'AT_MOST',
-        inputId: {
-          id: 'savings.balance',
-        },
+        condition: 'AtMost',
+        inputId: 'savings.balance',
         value: 0,
       },
     )
@@ -204,7 +193,7 @@ describe('renaming an output or a variable', () => {
     )
     renameLoopVariable(definition.nodes, [], 'savings', 'balance', 'funds')
 
-    expect(savings.breakWhen.map((rule) => rule.inputId.id)).toEqual([
+    expect(savings.breakWhen.map((rule) => rule.inputId)).toEqual([
       'leftover',
       'savings.funds',
     ])
@@ -232,7 +221,7 @@ describe('renaming an output or a variable', () => {
 
     renameLoopVariable(definition.nodes, [], 'savings', 'balance', 'funds')
 
-    expect(savings.variables[0].name.id).toBe('funds')
+    expect(savings.variables[0].name).toBe('funds')
     expect(ids(named(savings.nodes, 'nextBalance'))?.[0]).toBe('savings.funds')
     expect(ids(named(check.type.nodes, 'seen'))).toEqual([
       'savings.funds',
@@ -248,13 +237,9 @@ describe('renaming a loop input', () => {
   const withInput = () => {
     const definition = savingsDefinition()
     loopOf(definition.nodes[0]).inputs.push({
-      id: {
-        id: 'rate',
-      },
+      id: 'rate',
       unitLabel: '%',
-      source: {
-        id: 'rateValue',
-      },
+      source: 'rateValue',
     })
     return definition
   }
@@ -266,13 +251,9 @@ describe('renaming a loop input', () => {
 
     const loop = loopOf(definition.nodes[0])
     expect(loop.inputs[0]).toEqual({
-      id: {
-        id: 'targetRate',
-      },
+      id: 'targetRate',
       unitLabel: '%',
-      source: {
-        id: 'rateValue',
-      },
+      source: 'rateValue',
     })
     expect(ids(named(loop.nodes, 'interest'))).toEqual([
       'savings.balance',
@@ -301,15 +282,9 @@ describe("names for a loop's variables and outputs", () => {
   it("given a variable, when names are checked, then another variable's or a malformed name is refused, and an output's is free", () => {
     const loop = savingsDefinition().nodes[0]
     loopOf(loop).variables.push({
-      name: {
-        id: 'tax',
-      },
-      start: {
-        id: 'startRate',
-      },
-      update: {
-        id: 'interest',
-      },
+      name: 'tax',
+      start: 'startRate',
+      update: 'interest',
     })
 
     expect(loopNameProblem(loop, 'variable', 'owed', 'balance')).toBe('')
@@ -327,20 +302,12 @@ describe("names for a loop's variables and outputs", () => {
     if (search.type.kind !== 'SearchLoop') throw new Error('a search loop')
     search.type.outputs.push(
       {
-        name: {
-          id: 'best',
-        },
-        from: {
-          id: 'score',
-        },
+        name: 'best',
+        from: 'score',
       },
       {
-        name: {
-          id: 'second',
-        },
-        from: {
-          id: 'score',
-        },
+        name: 'second',
+        from: 'score',
       },
     )
 

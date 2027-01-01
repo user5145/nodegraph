@@ -46,7 +46,7 @@ const CONDITIONS = [
   },
 ]
 
-const read = $derived(rule.inputId.id)
+const read = $derived(rule.inputId)
 const piped = $derived(blocks.includes(read))
 // A read the loop doesn't offer (a typo, or a variable since renamed away) stays visible.
 const sources = $derived([
@@ -81,7 +81,7 @@ const sources = $derived([
       class="source"
       options={sources}
       value={read === '' ? NONE : read}
-      onValueChange={(value) => (rule.inputId = { id: value === NONE ? '' : value })}
+      onValueChange={(value) => (rule.inputId = value === NONE ? '' : value)}
     />
   {/if}
   <Select

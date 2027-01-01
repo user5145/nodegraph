@@ -20,8 +20,8 @@ let { block = $bindable(), card }: Props = $props()
 const kind = $derived(block.type.kind)
 </script>
 
-{#if kind !== 'Lambda' && kind !== 'Constant'}
-  <Popover label="{block.name.id} settings" anchor={card}>
+{#if kind !== 'HostDynamicBlock' && kind !== 'Constant'}
+  <Popover label="{block.name} settings" anchor={card}>
     {#snippet trigger(props)}
       <Button {...props} type="button" variant="secondary">Settings</Button>
     {/snippet}

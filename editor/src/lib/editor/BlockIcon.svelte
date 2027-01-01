@@ -31,7 +31,7 @@ let { kind }: Props = $props()
       <path d="M5 12h14" />
       <circle cx="12" cy="6.5" r="1.4" />
       <circle cx="12" cy="17.5" r="1.4" />
-    {:else if kind === 'Lambda'}
+    {:else if kind === 'HostDynamicBlock'}
       <path d="M6 20l6-10M8 4h2.5L18 20" />
     {:else if kind === 'RepeatLoop'}
       <!-- round and round -->

@@ -10,10 +10,10 @@ export function readsOf(block: AlgorithmBlock): string[] {
   if (kind.kind !== 'SearchLoop' || kind.candidates.kind !== 'Listed') return rows
   const slotSources = kind.candidates.candidates.flatMap((candidate) =>
     candidate.inputs.flatMap((input) =>
-      input === null || input.id === ''
+      input === null || input === ''
         ? []
         : [
-            input.id,
+            input,
           ],
     ),
   )

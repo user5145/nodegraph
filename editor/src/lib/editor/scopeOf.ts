@@ -38,7 +38,7 @@ export function scopeOf(
     blocks: canvas.nodes.filter((node) => node.type.kind !== 'Constant').flatMap(exportsOf),
     constants: canvas.nodes
       .filter((node) => node.type.kind === 'Constant')
-      .map((node) => node.name.id),
+      .map((node) => node.name),
     loopValues: canvas.loop === null ? [] : loopValuesOf(canvas.loop.type),
     variables: known ? levels.flatMap(variablesOf) : [],
     runInputs: [
@@ -53,6 +53,6 @@ export function scopeOf(
 function variablesOf(level: CanvasLevel): string[] {
   const loop = level.loop
   return loop?.type.kind === 'RepeatLoop'
-    ? loop.type.variables.map((variable) => `${loop.name.id}.${variable.name.id}`)
+    ? loop.type.variables.map((variable) => `${loop.name}.${variable.name}`)
     : []
 }

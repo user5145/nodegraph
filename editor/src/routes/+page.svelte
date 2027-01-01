@@ -129,7 +129,6 @@ function createNew(name: string) {
   open(
     {
       name,
-      version: '1',
       nodes: [],
     },
     '',
@@ -179,8 +178,8 @@ function openRead(
   if (!read.ok) return refuse(refusal)
   const opened = read.value
   open(opened, writeJson(opened, AlgorithmDefinition))
-  status = `${how === 'imported' ? 'Imported' : 'Loaded'} ${opened.name} version ${opened.version}.`
-  log.info(SCOPE, `${how} ${opened.name} version ${opened.version}`)
+  status = `${how === 'imported' ? 'Imported' : 'Loaded'} ${opened.name}.`
+  log.info(SCOPE, `${how} ${opened.name}`)
 }
 
 function refuse(message: string) {
@@ -227,6 +226,9 @@ async function run(action: () => Promise<void>) {
 function exportJson(current: AlgorithmDefinition): string {
   const exported = $state.snapshot(current)
   dropUnreadConstants(exported.nodes, null)
+  exported.generatedAt = Temporal.Now.instant().toString({
+    smallestUnit: 'second',
+  })
   return writeJson(exported, AlgorithmDefinition)
 }
 </script>
@@ -279,10 +281,6 @@ function exportJson(current: AlgorithmDefinition): string {
 
     {#if definition}
       <section class="bar" aria-label="Export">
-        <div>
-          <label for="version">Version</label>
-          <input id="version" bind:value={definition.version} spellcheck="false" />
-        </div>
         <Button type="button" variant="secondary" onclick={() => (exportOpen = true)}>Export JSON</Button>
         <span class="state">{dirty ? 'Changed since opening' : 'No changes since opening'}</span>
       </section>
@@ -336,8 +334,8 @@ function exportJson(current: AlgorithmDefinition): string {
       <DefinitionExportDialog
         bind:open={exportOpen}
         title="Export {definition.name}"
-        note="The definition at version {definition.version}."
-        filename="{definition.name}-{definition.version}.json"
+        note="The definition, stamped with when it was exported."
+        filename="{definition.name}.json"
         json={exportJson(definition)}
       />
     {/if}

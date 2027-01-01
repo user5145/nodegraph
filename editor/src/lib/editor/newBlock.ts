@@ -6,7 +6,7 @@ export type NewBlockKind =
   | 'Sum'
   | 'Multiply'
   | 'Divide'
-  | 'Lambda'
+  | 'HostDynamicBlock'
   | 'RepeatLoop'
   | 'SearchLoop'
 
@@ -22,17 +22,13 @@ const FIXED_PLACES: Partial<Record<NewBlockKind, number>> = {
  */
 export function newBlock(kind: NewBlockKind, name: string, x: number, y: number): AlgorithmBlock {
   return {
-    name: {
-      id: name,
-    },
-    type: kindOf(kind, name),
+    name,
+    type: kindOf(kind),
     input: Array.from(
       {
         length: FIXED_PLACES[kind] ?? 0,
       },
-      () => ({
-        id: '',
-      }),
+      () => '',
     ),
     uiPosX: x,
     uiPosY: y,
@@ -42,7 +38,7 @@ export function newBlock(kind: NewBlockKind, name: string, x: number, y: number)
   }
 }
 
-function kindOf(kind: NewBlockKind, name: string): AlgorithmBlock['type'] {
+function kindOf(kind: NewBlockKind): AlgorithmBlock['type'] {
   switch (kind) {
     case 'Threshold':
       return {
@@ -57,13 +53,12 @@ function kindOf(kind: NewBlockKind, name: string): AlgorithmBlock['type'] {
         kind,
         unitLabel: '',
       }
-    case 'Lambda':
-      // The host must pass a lambda under this id, named after the block.
+    case 'HostDynamicBlock':
+      // The host must pass a lambda under the block's name. No mock Wasm yet.
       return {
-        kind: 'Lambda',
-        lambdaId: {
-          id: name,
-        },
+        kind: 'HostDynamicBlock',
+        expectedInputs: [],
+        mockWasm: '',
       }
     case 'RepeatLoop':
       return {
@@ -78,10 +73,8 @@ function kindOf(kind: NewBlockKind, name: string): AlgorithmBlock['type'] {
     case 'SearchLoop':
       return {
         kind: 'SearchLoop',
-        compareBy: 'HIGHER_WINS',
-        score: {
-          id: '',
-        },
+        compareBy: 'HigherWins',
+        score: '',
         inputs: [],
         candidates: {
           kind: 'Ranged',
@@ -95,35 +88,27 @@ function kindOf(kind: NewBlockKind, name: string): AlgorithmBlock['type'] {
         kind: 'Axes',
         axes: [
           {
-            nameId: {
-              id: 'x',
-            },
-            inputId: {
-              id: '',
-            },
+            nameId: 'x',
+            inputId: '',
             clampMinValue: null,
             clampMaxValue: null,
             unitLabel: '',
           },
           {
-            nameId: {
-              id: 'y',
-            },
+            nameId: 'y',
             inputId: null,
             clampMinValue: null,
             clampMaxValue: null,
             unitLabel: '',
           },
         ],
-        outputAxis: {
-          id: 'y',
-        },
+        outputAxis: 'y',
         points: [
           pointOf(0, 0),
           pointOf(1, 1),
         ],
-        interpolation: 'LINEAR',
-        outOfRange: 'OFF',
+        interpolation: 'Linear',
+        outOfRange: 'Off',
       }
   }
 }
@@ -133,15 +118,11 @@ function pointOf(x: number, y: number) {
     coord: [
       {
         value: x,
-        axisId: {
-          id: 'x',
-        },
+        axisId: 'x',
       },
       {
         value: y,
-        axisId: {
-          id: 'y',
-        },
+        axisId: 'y',
       },
     ],
   }
@@ -151,18 +132,10 @@ function pointOf(x: number, y: number) {
 // each changed on its row of the loop's card (wireRangeConstants).
 function rangeOf(id: string) {
   return {
-    id: {
-      id,
-    },
+    id,
     unitLabel: '',
-    start: {
-      id: '',
-    },
-    end: {
-      id: '',
-    },
-    interval: {
-      id: '',
-    },
+    start: '',
+    end: '',
+    interval: '',
   }
 }

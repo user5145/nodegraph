@@ -17,13 +17,11 @@ export function renameLoopOutput(
   const levels = canvasesAlong(nodes, path)
   if (levels.length !== path.length + 1) return
   const level = levels[levels.length - 1]
-  const loop = level.nodes.find((node) => node.name.id === loopName)?.type
+  const loop = level.nodes.find((node) => node.name === loopName)?.type
   if (!isLoop(loop)) return
-  const output = loop.outputs.find((candidate) => candidate.name.id === from)
+  const output = loop.outputs.find((candidate) => candidate.name === from)
   if (output === undefined) return
-  output.name = {
-    id: to,
-  }
+  output.name = to
   const old = `${loopName}.${from}`
   rewireCanvas(level.nodes, level.loop, (id) => (id === old ? `${loopName}.${to}` : id))
 }

@@ -41,7 +41,7 @@ export function wiresOf(nodes: AlgorithmBlock[], loop: BlockKind | null): Wire[]
         ]
   }
   const toBlocks = nodes.flatMap((node) =>
-    inputRowsOf(node).flatMap((input, row) => pipeTo(node.name.id, row, input.id)),
+    inputRowsOf(node).flatMap((input, row) => pipeTo(node.name, row, input.id)),
   )
   const toEdge = (loop === null ? [] : edgeRowsOf(loop)).flatMap((edgeRow, row) =>
     edgeRow.kind === 'port' ? pipeTo('', row, edgeRow.id) : [],
@@ -60,13 +60,13 @@ function sourcesOf(nodes: AlgorithmBlock[]): Map<string, Source> {
     if (node.type.kind === 'Constant') continue
     const outputs = outputRowsOf(node)
     if (!isLoop(node.type))
-      sources.set(node.name.id, {
-        from: node.name.id,
+      sources.set(node.name, {
+        from: node.name,
         output: -1,
       })
     outputs.forEach((id, output) => {
       sources.set(id, {
-        from: node.name.id,
+        from: node.name,
         output,
       })
     })

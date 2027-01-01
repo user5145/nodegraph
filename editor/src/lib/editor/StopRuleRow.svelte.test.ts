@@ -39,10 +39,8 @@ function render(rule: BreakRule, removed: number[] = []) {
 
 function rule(id: string): BreakRule {
   const made = $state<BreakRule>({
-    condition: 'AT_LEAST',
-    inputId: {
-      id,
-    },
+    condition: 'AtLeast',
+    inputId: id,
     value: 0,
   })
   return made
