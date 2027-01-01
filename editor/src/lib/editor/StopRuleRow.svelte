@@ -5,7 +5,9 @@ import Select from '$lib/ui/Select.svelte'
 import NumberField from './NumberField.svelte'
 
 // One stop rule on a loop's inner edge, on one row: what it reads, piped from a block inside (the
-// row takes the pipe) or picked from the loop's variables, then how it compares, the value, and ✕.
+// row takes the pipe) or picked from the loop's variables, then how it compares, the number it
+// compares with, and ✕. The number is a constant inside the loop; a rule comparing with anything
+// else shows that id until a number is typed in its place.
 type Props = {
   rule: BreakRule
   /** What pipes carry on this canvas: a rule reading one of these shows its pipe. */
@@ -14,9 +16,20 @@ type Props = {
   variables: string[]
   /** Names the rule for screen readers, such as "savings stop rule 1". */
   label: string
+  /** The value of the constant the rule compares with; null when it compares with anything else. */
+  compared: number | null
+  oncompare: (value: number) => void
   onremove: () => void
 }
-let { rule = $bindable(), blocks, variables, label, onremove }: Props = $props()
+let {
+  rule = $bindable(),
+  blocks,
+  variables,
+  label,
+  compared,
+  oncompare,
+  onremove,
+}: Props = $props()
 
 const NONE = 'none'
 const CONDITIONS = [
@@ -91,8 +104,13 @@ const sources = $derived([
     value={rule.condition}
     onValueChange={(value) => (rule.condition = value as BreakCondition)}
   />
-  <span class="value">
-    <NumberField value={rule.value} label="{label}: value" onchange={(value) => value !== null && (rule.value = value)} />
+  <span class="value" title={compared === null && rule.comparedTo !== '' ? `Compares with ${rule.comparedTo}: type a number to compare with it instead` : undefined}>
+    <NumberField
+      value={compared}
+      label="{label}: compared with"
+      placeholder={compared === null ? rule.comparedTo : ''}
+      onchange={(value) => value !== null && oncompare(value)}
+    />
   </span>
   <Button type="button" variant="secondary" aria-label="Remove {label}" title="Remove rule" onclick={onremove}>✕</Button>
 </span>

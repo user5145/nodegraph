@@ -5,7 +5,8 @@ import type { Scope } from './scopeOf'
 
 // Where one input reads from. A block's value arrives by pipe, so a piped input shows where it comes
 // from and a button to disconnect it; pipes are drawn by dragging, never picked here. Anything else
-// is picked from the canvas's other values. New host inputs are made in the sidebar, not here.
+// is picked from the canvas's other values, including, inside a loop, the blocks around it, which no
+// pipe reaches. New host inputs are made in the sidebar, not here.
 type Props = {
   /** The id the input reads; '' when nothing is connected. */
   id: string
@@ -26,6 +27,7 @@ const options = $derived([
     label: 'not connected',
   },
   ...grouped('Loop values', scope.loopValues),
+  ...grouped('Around the loop', scope.around),
   ...grouped('Loop variables', scope.variables),
   ...grouped('Not found here', unknown(id)),
   ...grouped('From the host', scope.runInputs),
@@ -43,6 +45,7 @@ function grouped(group: string, ids: string[]) {
 function unknown(current: string): string[] {
   const offered = [
     ...scope.loopValues,
+    ...scope.around,
     ...scope.variables,
     ...scope.runInputs,
   ]

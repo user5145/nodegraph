@@ -1,8 +1,9 @@
 import type { AlgorithmBlock } from '$lib/editor/algorithmDefinition'
 import type { ConstantValue } from './constantValue'
+import { loopRangeOf } from './loopRangeOf'
 
 /**
- * The line under a card's name saying what the block does. A loop's range reads its parts around
+ * The line under a card's name saying what the block does. A search's range reads its parts around
  * the loop, where its card stands: [named] gives the constant a part reads there, shown by its value.
  */
 export function blockSummary(
@@ -27,9 +28,16 @@ export function blockSummary(
     case 'Axes':
       return `${kind.interpolation.toLowerCase()} · ${kind.points.length} points`
     case 'RepeatLoop':
-      return `${kind.range.id} ${rangePart(kind.range.start)}…${rangePart(kind.range.end)} every ${rangePart(kind.range.interval)}`
-    case 'SearchLoop':
-      return `${kind.compareBy === 'HigherWins' ? 'highest' : 'lowest'} ${kind.score} wins`
+      return `${counted(Object.keys(kind.variables).length, 'variable')} · ${counted(kind.breakWhen.length, 'stop rule')}`
+    case 'SearchLoop': {
+      const best = `${kind.compareBy === 'HigherWins' ? 'highest' : 'lowest'} ${kind.bestOutput === '' ? '?' : kind.bestOutput} wins`
+      const range = loopRangeOf(kind)
+      return range === undefined
+        ? `${counted(kind.candidates.kind === 'Listed' ? kind.candidates.candidates.length : 0, 'candidate')} · ${best}`
+        : `${rangePart(range.start)}…${rangePart(range.end)} every ${rangePart(range.interval)} · ${best}`
+    }
+    case 'ChangeVariable':
+      return `sets ${counted(Object.keys(kind.variables).length, 'variable')}`
   }
 }
 

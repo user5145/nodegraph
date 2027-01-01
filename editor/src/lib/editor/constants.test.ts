@@ -67,58 +67,69 @@ describe('a new loop', () => {
     nodes: [],
   })
 
-  it('given an empty canvas, when a repeat loop is added, then its range reads three new constants, 1 to 10 every 1, named after the range', () => {
+  it('given an empty canvas, when a search loop is added, then its range reads three new constants, 1 to 10 every 1, named after the loop', () => {
     const definition = emptyDefinition()
 
-    addBlock(definition, [], 'RepeatLoop', [])
+    addBlock(definition, [], 'SearchLoop', [])
 
     const loop = definition.nodes[0]
-    expect(loop.type.kind === 'RepeatLoop' && loop.type.range).toEqual({
-      id: 'run',
-      unitLabel: '',
-      start: 'runFrom',
-      end: 'runTo',
-      interval: 'runEvery',
+    expect(loop.type.kind === 'SearchLoop' && loop.type.candidates).toEqual({
+      kind: 'Ranged',
+      start: 'search1From',
+      end: 'search1To',
+      interval: 'search1Every',
     })
     expect(definition.nodes.slice(1)).toEqual([
-      constant('runFrom', 1),
-      constant('runTo', 10),
-      constant('runEvery', 1),
+      constant('search1From', 1),
+      constant('search1To', 10),
+      constant('search1Every', 1),
     ])
   })
 
-  it("given a loop's constants already on the canvas, when a second loop is added, then its constants are numbered and it sits clear of the first", () => {
+  it('given an empty canvas, when a repeat loop is added, then it comes alone: it has no range to read', () => {
     const definition = emptyDefinition()
 
     addBlock(definition, [], 'RepeatLoop', [])
-    addBlock(definition, [], 'SearchLoop', [])
 
     expect(names(definition.nodes)).toEqual([
       'repeat1',
-      'runFrom',
-      'runTo',
-      'runEvery',
+    ])
+  })
+
+  it("given a search's constants already on the canvas, when a second search is added, then its constants are named after it and it sits clear of the first", () => {
+    const definition = emptyDefinition()
+
+    addBlock(definition, [], 'SearchLoop', [])
+    addBlock(definition, [], 'SearchLoop', [])
+
+    expect(names(definition.nodes)).toEqual([
       'search1',
-      'valueFrom',
-      'valueTo',
-      'valueEvery',
+      'search1From',
+      'search1To',
+      'search1Every',
+      'search2',
+      'search2From',
+      'search2To',
+      'search2Every',
     ])
     expect(definition.nodes[4].uiPosX).toBeGreaterThan(definition.nodes[0].uiPosX)
   })
 })
 
 describe('dropping constants nothing reads', () => {
-  it("given constants a loop's range reads, when dropped, then they stay", () => {
+  it("given constants a search's range reads, when dropped, then they stay", () => {
     const definition = savingsDefinition()
+    addBlock(definition, [], 'SearchLoop', [])
 
     dropUnreadConstants(definition.nodes, null)
 
     expect(names(definition.nodes)).toEqual([
       'savings',
       'report',
-      'savingsStart',
-      'savingsEnd',
-      'savingsStep',
+      'search1',
+      'search1From',
+      'search1To',
+      'search1Every',
     ])
   })
 
@@ -139,16 +150,11 @@ describe('dropping constants nothing reads', () => {
     ])
   })
 
-  it("given constants around and inside a loop, when dropped from the top, then both canvases lose the unread ones and keep what the loop's input and inner edge read", () => {
+  it('given constants around and inside a loop, when dropped from the top, then both canvases lose the unread ones and keep what blocks inside and the inner edge read, the number a stop rule compares with too', () => {
     const definition = savingsDefinition()
     const savings = definition.nodes[0]
     if (savings.type.kind !== 'RepeatLoop') throw new Error('the fixture starts with a repeat loop')
-    definition.nodes.push(constant('startBalance', 100), constant('unread', 0))
-    savings.type.inputs.push({
-      id: 'start',
-      unitLabel: 'EUR',
-      source: 'startBalance',
-    })
+    definition.nodes.push(constant('unread', 0))
     savings.type.nodes.push(constant('limit', 5), constant('letGo', 1))
     savings.type.outputs.push({
       name: 'limit',
@@ -160,12 +166,14 @@ describe('dropping constants nothing reads', () => {
     expect(names(definition.nodes)).toEqual([
       'savings',
       'report',
-      'savingsStart',
-      'savingsEnd',
-      'savingsStep',
-      'startBalance',
     ])
-    expect(names(savings.type.nodes)).toContain('limit')
+    expect(names(savings.type.nodes)).toEqual(
+      expect.arrayContaining([
+        'oneMonth',
+        'goal',
+        'limit',
+      ]),
+    )
     expect(names(savings.type.nodes)).not.toContain('letGo')
   })
 })

@@ -8,6 +8,7 @@ import Select from '$lib/ui/Select.svelte'
 import BlockCard from './BlockCard.svelte'
 import { type CanvasPoint, canvasBox } from './canvasBox'
 import { CARD } from './cardGeometry'
+import { compareWithNumber } from './compareWithNumber'
 import { connectEdge } from './connectEdge'
 import { constantPortsOf } from './constantPortsOf'
 import { dropUnreadConstants } from './dropUnreadConstants'
@@ -26,7 +27,7 @@ import { type Wire, wiresOf } from './wiresOf'
 // One canvas: the top level, or the inside of a loop. Cards sit at their stored positions and pipes
 // run from a block's dot to the rows that read it. Dragging from a dot draws a new pipe; dropped on
 // a row of this canvas, the row's own card takes it. A loop's canvas has an inner edge on its right,
-// where its variables' updates, score and outputs take pipes from the blocks inside. Its empty
+// where its stop rules, best output and outputs take pipes from the blocks inside. Its empty
 // background is a pan surface for the viewport around it.
 type Props = {
   nodes: AlgorithmBlock[]
@@ -44,7 +45,7 @@ type Props = {
   highlighted: ReadonlySet<string>
   /** Host inputs the sidebar lists, read or not: the input dropdowns offer them too. */
   keptInputs: string[]
-  /** Renames a block, or a loop's input, variable or output; the definition's owner rewires their readers. */
+  /** Renames a block, or a loop's variable or output; the definition's owner rewires their readers. */
   onrename: (request: RenameRequest) => void
 }
 let {
@@ -78,7 +79,7 @@ const edgeRows = $derived(loopKind === null ? [] : edgeRowsOf(loopKind))
 // A stop rule may read the loop's own variables, besides a pipe from a block inside.
 const ownVariables = $derived(
   loop !== undefined && loop.type.kind === 'RepeatLoop'
-    ? loop.type.variables.map((variable) => `${loop?.name}.${variable.name}`)
+    ? Object.keys(loop.type.variables).map((variable) => `${loop?.name}.${variable}`)
     : [],
 )
 // Done here, where the blocks are owned: a constant is one of them.
@@ -205,26 +206,24 @@ function markDropTarget(port: HTMLElement | null) {
 }
 
 function removeLabel(place: EdgePlace): string {
-  if (place.kind === 'output') return 'Remove output'
-  return place.kind === 'variable' ? 'Remove variable' : 'Disconnect'
+  return place.kind === 'output' ? 'Remove output' : 'Disconnect'
 }
 
 function connectHere(place: EdgePlace, id: string) {
   if (loopKind === null) return
-  connectEdge(loopKind, place, id)
+  connectEdge(loopKind, place, id, scope)
   dropUnreadConstants(nodes, loopKind)
 }
 
-// A variable's or an output's name, on this canvas's edge: this canvas is the inside of the loop that has it.
-function partNameProblem(place: EdgePlace, name: string, current: string): string {
-  if (loop === undefined || (place.kind !== 'variable' && place.kind !== 'output')) return ''
-  return loopNameProblem(loop, place.kind, name, current)
+// An output's name, on this canvas's edge: this canvas is the inside of the loop that has it.
+function outputNameProblem(name: string, current: string): string {
+  return loop === undefined ? '' : loopNameProblem(loop, 'output', name, current)
 }
 
-function renamePart(place: EdgePlace, from: string, to: string) {
-  if (loop === undefined || (place.kind !== 'variable' && place.kind !== 'output')) return
+function renameOutput(from: string, to: string) {
+  if (loop === undefined) return
   onrename({
-    what: place.kind,
+    what: 'output',
     path: path.slice(0, -1),
     loop: loop.name,
     from,
@@ -285,27 +284,30 @@ function remove(index: number) {
           >
             <span class="port" class:piped={edgeRow.id !== '' && scope.blocks.includes(edgeRow.id)} aria-hidden="true"></span>
             {#if edgeRow.place.kind === 'stopRule' && loopKind?.kind === 'RepeatLoop'}
+              {@const rule = loopKind.breakWhen[edgeRow.place.index]}
               <StopRuleRow
                 bind:rule={loopKind.breakWhen[edgeRow.place.index]}
                 blocks={scope.blocks}
                 variables={ownVariables}
                 label="{loop?.name} {edgeRow.label}"
+                compared={ports.named(rule.comparedTo)?.value ?? null}
+                oncompare={(value) => compareWithNumber(nodes, rule, value, scope)}
                 onremove={() => connectHere(edgeRow.place, '')}
               />
             {:else if edgeRow.place.kind === 'newStopRule'}
               <span class="hint">
                 {ownVariables.length > 0 ? 'drop a block, or pick a variable below:' : 'drop a block to add a stop rule'}
               </span>
-            {:else if edgeRow.place.kind === 'newOutput' || edgeRow.place.kind === 'newVariable'}
-              <span class="hint">drop a block to add {edgeRow.place.kind === 'newOutput' ? 'an output' : 'a variable'}</span>
+            {:else if edgeRow.place.kind === 'newOutput'}
+              <span class="hint">drop a block to add an output</span>
             {:else}
-              {#if (edgeRow.place.kind === 'variable' || edgeRow.place.kind === 'output') && loop !== undefined}
+              {#if edgeRow.place.kind === 'output' && loop !== undefined}
                 <LoopPartName
-                  part={edgeRow.place.kind}
+                  part="output"
                   name={edgeRow.label}
                   loop={loop.name}
-                  nameProblem={(name) => partNameProblem(edgeRow.place, name, edgeRow.label)}
-                  onrename={(to) => renamePart(edgeRow.place, edgeRow.label, to)}
+                  nameProblem={(name) => outputNameProblem(name, edgeRow.label)}
+                  onrename={(to) => renameOutput(edgeRow.label, to)}
                 />
               {:else}
                 <span class="edge-label" title={edgeRow.label}>{edgeRow.label}</span>
@@ -375,7 +377,7 @@ function remove(index: number) {
     stroke: var(--accent);
     stroke-dasharray: 6 4;
   }
-  /* The loop's inner edge: where values leave a run (variables' updates, score, outputs). */
+  /* The loop's inner edge: where values leave a run (stop rules, best output, outputs). */
   .edge {
     position: absolute;
     box-sizing: border-box;

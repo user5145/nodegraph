@@ -79,23 +79,37 @@ function cardSize(node: AlgorithmBlock): Box {
       width: Math.max(CARD.width, node.minWidth),
       height: Math.max(
         CARD.header +
-          (inputRowsOf(node).length + outputRowsOf(node).length) * CARD.row +
+          (inputRowsOf(node).length + outputRowsOf(node).length + controlRowsOf(node)) * CARD.row +
           CARD.footer,
         node.minHeight,
       ),
     }
   // Already stretched to the loop's minimum size, so the card comes out at least that big.
   const inner = canvasBox(kind.nodes, node)
-  // Under the header: the input rows, then the inner canvas beside them. The output rows sit in the
-  // top-right corner, over the inner canvas and above its edge.
+  // Under the header: the input rows and a repeat loop's variables, then the inner canvas beside
+  // them. The output rows sit in the top-right corner, over the inner canvas and above its edge.
   const pad = CARD.loopPadding
   return {
     width: CARD.loopInputs + inner.width + 2 * pad,
     height:
       CARD.header +
-      Math.max(inputRowsOf(node).length * CARD.row, inner.height + 2 * pad) +
+      Math.max(
+        (inputRowsOf(node).length + controlRowsOf(node)) * CARD.row,
+        inner.height + 2 * pad,
+      ) +
       CARD.footer,
   }
+}
+
+/**
+ * The rows a card shows besides its ports, as BlockCard draws them: a repeat loop's heading over its
+ * variables, a row per variable and one adding a variable; a variable change's row picking a
+ * variable to set.
+ */
+function controlRowsOf(node: AlgorithmBlock): number {
+  const kind = node.type
+  if (kind.kind === 'RepeatLoop') return Object.keys(kind.variables).length + 2
+  return kind.kind === 'ChangeVariable' ? 1 : 0
 }
 
 /** The inner canvas size a loop's minimum asks for: what the minimum leaves after its input rows, padding, header and footer. */

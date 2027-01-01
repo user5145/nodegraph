@@ -5,9 +5,17 @@ type Props = {
   value: number | null
   label: string
   nullable?: boolean
+  /** Shown while empty; a nullable one says "none" by default. */
+  placeholder?: string
   onchange: (value: number | null) => void
 }
-let { value, label, nullable = false, onchange }: Props = $props()
+let {
+  value,
+  label,
+  nullable = false,
+  placeholder = nullable ? 'none' : '',
+  onchange,
+}: Props = $props()
 
 function commit(
   event: Event & {
@@ -31,7 +39,7 @@ function commit(
   step="any"
   aria-label={label}
   value={value ?? ''}
-  placeholder={nullable ? 'none' : ''}
+  {placeholder}
   onchange={commit}
 />
 

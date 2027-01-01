@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import type { AlgorithmBlock, AlgorithmDefinition } from '$lib/editor/algorithmDefinition'
 import { constant, lambda, savingsDefinition, threshold } from './__fixtures__/savingsDefinition'
 import AlgorithmCanvas from './AlgorithmCanvas.svelte'
+import { addBlock } from './addBlock'
 import BlockCard from './BlockCard.svelte'
 import { PIPE_DROP } from './pipeTarget'
 import { problemPlaces } from './problemPlaces'
@@ -58,6 +59,7 @@ function cardProps(block: AlgorithmBlock, changes: Record<string, unknown> = {})
       ],
       constants: [],
       loopValues: [],
+      around: [],
       variables: [],
       runInputs: [
         'high',
@@ -455,11 +457,44 @@ describe('canvas', () => {
     })
 
     const loop = canvas.querySelector('article[aria-label="Repeat loop savings"]')
-    expect(loop?.querySelectorAll('article')).toHaveLength(4)
-    expect(loop?.querySelectorAll('svg.wires path')).toHaveLength(5)
+    expect(loop?.querySelectorAll('article')).toHaveLength(6)
+    // Six between the blocks inside, and two to the inner edge: the stop rule and the output.
+    expect(loop?.querySelectorAll('svg.wires path')).toHaveLength(8)
   })
 
-  it('given a loop whose range reads constants, when shown, then its summary shows their values and its rows hold them', () => {
+  it('given a search whose range reads constants, when shown, then its summary shows their values and its rows hold them', () => {
+    const definition: AlgorithmDefinition = {
+      name: 'test',
+      nodes: [],
+    }
+    addBlock(definition, [], 'SearchLoop', [])
+
+    const canvas = render(AlgorithmCanvas, {
+      nodes: definition.nodes,
+      path: [],
+      definition,
+      problems: [],
+      zoom: 1,
+      selectedLoop: null,
+      highlighted: new Set<string>(),
+      keptInputs: [],
+      onrename: () => {},
+    })
+
+    const loop = canvas.querySelector('article[aria-label="Search loop search1"]') as HTMLElement
+    expect(loop.querySelector('.header')?.textContent).toContain('1…10 every 1 · highest ? wins')
+    expect(
+      [
+        ...loop.querySelectorAll(':scope > .loop-body > .loop-inputs .ui-btn.constant'),
+      ].map((chip) => chip.textContent?.replace(/\s+/g, ' ').trim()),
+    ).toEqual([
+      'search1From = 1',
+      'search1To = 10',
+      'search1Every = 1',
+    ])
+  })
+
+  it('given a repeat loop, when shown, then its card lists its variables with the numbers they start from, and the rules and outputs are on its inner edge', () => {
     const definition = savingsDefinition()
 
     const canvas = render(AlgorithmCanvas, {
@@ -475,15 +510,114 @@ describe('canvas', () => {
     })
 
     const loop = canvas.querySelector('article[aria-label="Repeat loop savings"]') as HTMLElement
-    expect(loop.querySelector('.header')?.textContent).toContain('month 1…360 every 1')
+    const column = loop.querySelector(':scope > .loop-body > .loop-inputs') as HTMLElement
+    expect(loop.querySelector('.header')?.textContent).toContain('2 variables · 1 stop rule')
     expect(
       [
-        ...loop.querySelectorAll(':scope > .loop-body > .loop-inputs .ui-btn.constant'),
-      ].map((chip) => chip.textContent?.replace(/\s+/g, ' ').trim()),
+        ...column.querySelectorAll('.row'),
+      ].map((row) => row.textContent?.replace(/\s+/g, ' ').trim()),
     ).toEqual([
-      'savingsStart = 1 mo',
-      'savingsEnd = 360 mo',
-      'savingsStep = 1 mo',
+      'Variables, at the first run',
+      'balance ✕',
+      'month ✕',
+      'Add a variable',
+    ])
+    expect(
+      [
+        ...column.querySelectorAll<HTMLInputElement>('input'),
+      ].map((input) => input.value),
+    ).toEqual([
+      '0',
+      '1',
+    ])
+  })
+
+  it('given a repeat loop, when a variable is added, a start changed and a variable removed, then the loop carries them so', () => {
+    const definition = $state(savingsDefinition())
+    const savings = definition.nodes[0]
+    if (savings.type.kind !== 'RepeatLoop') throw new Error('the fixture starts with a repeat loop')
+    const canvas = render(AlgorithmCanvas, {
+      nodes: definition.nodes,
+      path: [],
+      definition,
+      problems: [],
+      zoom: 1,
+      selectedLoop: null,
+      highlighted: new Set<string>(),
+      keptInputs: [],
+      onrename: () => {},
+    })
+    const buttonNamed = (label: string) =>
+      [
+        ...canvas.querySelectorAll('button'),
+      ].find(
+        (button) =>
+          button.textContent?.trim() === label || button.getAttribute('aria-label') === label,
+      ) as HTMLButtonElement
+
+    buttonNamed('Add a variable').click()
+    flushSync()
+    const start = canvas.querySelector(
+      'input[aria-label="savings balance: at the first run"]',
+    ) as HTMLInputElement
+    start.value = '250'
+    start.dispatchEvent(
+      new Event('change', {
+        bubbles: true,
+      }),
+    )
+    buttonNamed('Remove variable month of savings').click()
+    flushSync()
+
+    expect(savings.type.variables).toEqual({
+      balance: {
+        kind: 'NumberValue',
+        value: 250,
+      },
+      variable: {
+        kind: 'NumberValue',
+        value: 0,
+      },
+    })
+  })
+
+  it('given a variable change, when shown, then it has the input it passes on, a row per variable it sets and a row to set another', () => {
+    const definition = savingsDefinition()
+
+    const canvas = render(AlgorithmCanvas, {
+      nodes: definition.nodes,
+      path: [],
+      definition,
+      problems: [],
+      zoom: 1,
+      selectedLoop: null,
+      highlighted: new Set<string>(),
+      keptInputs: [],
+      onrename: () => {},
+    })
+
+    const carry = canvas.querySelector(
+      'article[aria-label="Change variables carry"]',
+    ) as HTMLElement
+    expect(carry.querySelector('.header')?.textContent).toContain('sets 2 variables')
+    expect(
+      [
+        ...carry.querySelectorAll('.row .label'),
+      ].map((label) => label.textContent),
+    ).toEqual([
+      'passes on',
+      'savings.balance',
+      'savings.month',
+      'set',
+    ])
+    expect(
+      [
+        ...carry.querySelectorAll('.row .pipe'),
+      ].map((pipe) => pipe.textContent),
+    ).toEqual([
+      '← nextBalance',
+      '← nextBalance',
+      '← nextMonth',
     ])
   })
 
@@ -535,7 +669,7 @@ describe('canvas', () => {
     expect(canvas.querySelectorAll('article.selected')).toHaveLength(1)
   })
 
-  it('given a loop, when shown, then its output has a dot and its inner edge has a port per variable, stop rule and output', () => {
+  it('given a loop, when shown, then its output has a dot and its inner edge has a port per stop rule and output, the rule holding its number', () => {
     const definition = savingsDefinition()
 
     const canvas = render(AlgorithmCanvas, {
@@ -559,13 +693,19 @@ describe('canvas', () => {
         ...(loop?.querySelectorAll('.edge-row') ?? []),
       ].map((row) => row.textContent?.replace(/\s+/g, ' ').trim()),
     ).toEqual([
-      'balance ← nextBalance ✕',
-      'drop a block to add a variable',
+      '← carry ≥ ▾ ✕',
       'drop a block, or pick a variable below:',
       'variable ▾',
-      'nextBalance ← nextBalance ✕',
+      'nextBalance ← carry ✕',
       'drop a block to add an output',
     ])
+    expect(
+      (
+        loop?.querySelector(
+          'input[aria-label="savings stop rule 1: compared with"]',
+        ) as HTMLInputElement
+      ).value,
+    ).toBe('10000')
   })
   it('given an inner block renamed from its card, when the rename is applied, then its card and pipes follow', async () => {
     const definition = $state(savingsDefinition())
@@ -581,13 +721,13 @@ describe('canvas', () => {
       onrename: (request: RenameRequest) =>
         renameBlock(definition.nodes, request.path, request.from, request.to),
     })
-    const card = canvas.querySelector('article[aria-label="Lambda nextBalance"]') as HTMLElement
+    const card = canvas.querySelector('article[aria-label="Change variables carry"]') as HTMLElement
     const name = card.querySelector('button.name') as HTMLButtonElement
 
     name.click()
     await tick()
     const editor = card.querySelector('.name.editing') as HTMLElement
-    editor.textContent = 'leftover'
+    editor.textContent = 'commit'
     editor.dispatchEvent(
       new Event('input', {
         bubbles: true,
@@ -602,14 +742,14 @@ describe('canvas', () => {
     )
     flushSync()
 
-    expect(canvas.querySelector('article[aria-label="Lambda leftover"]')).toBe(card)
+    expect(canvas.querySelector('article[aria-label="Change variables commit"]')).toBe(card)
     expect(
       [
         ...canvas.querySelectorAll('.edge-row .pipe'),
       ].map((pipe) => pipe.textContent),
     ).toEqual([
-      '← leftover',
-      '← leftover',
+      '← commit',
+      '← commit',
     ])
     // The output keeps its name, so the block outside still reads savings.nextBalance.
     expect(canvas.querySelector('article[aria-label="Lambda report"] .pipe')?.textContent).toBe(
@@ -768,79 +908,8 @@ describe('constants in rows', () => {
   })
 })
 
-describe('a loop input on its card', () => {
-  it('given a loop input, when its name is clicked and a name and a unit are committed, then the page renames it and the input keeps the unit', async () => {
-    const definition = $state(savingsDefinition())
-    const savings = definition.nodes[0]
-    if (savings.type.kind !== 'RepeatLoop') throw new Error('the fixture starts with a repeat loop')
-    savings.type.inputs.push({
-      id: 'rate',
-      unitLabel: '',
-      source: 'rateValue',
-    })
-    const requests: RenameRequest[] = []
-    const canvas = render(AlgorithmCanvas, {
-      nodes: definition.nodes,
-      path: [],
-      definition,
-      problems: [],
-      zoom: 1,
-      selectedLoop: null,
-      highlighted: new Set<string>(),
-      keptInputs: [],
-      onrename: (request: RenameRequest) => requests.push(request),
-    })
-
-    ;(
-      canvas.querySelector(
-        '[aria-label="savings input rate: rename or set its unit"]',
-      ) as HTMLElement
-    ).click()
-    flushSync()
-    await tick()
-    await tick()
-    const [name, unit] = document.querySelectorAll<HTMLInputElement>(
-      '[aria-label="Input rate of savings"] input',
-    )
-    for (const [input, value] of [
-      [
-        name,
-        'targetRate',
-      ],
-      [
-        unit,
-        '%',
-      ],
-    ] as const) {
-      input.value = value
-      input.dispatchEvent(
-        new Event('input', {
-          bubbles: true,
-        }),
-      )
-      input.dispatchEvent(
-        new Event('change', {
-          bubbles: true,
-        }),
-      )
-      flushSync()
-    }
-
-    expect(requests).toEqual([
-      {
-        what: 'input',
-        path: [],
-        loop: 'savings',
-        from: 'rate',
-        to: 'targetRate',
-      },
-    ])
-    expect(savings.type.inputs[0].unitLabel).toBe('%')
-  })
-})
-
-describe("a loop's variables and outputs on its inner edge", () => {
-  it("given the loop's variable, when its name on the edge is clicked and a new one committed, then the page renames it", async () => {
+describe("a loop's variables on its card and outputs on its inner edge", () => {
+  it("given the loop's variable, when its name on the card is clicked and a new one committed, then the page renames it", async () => {
     const definition = $state(savingsDefinition())
     const requests: RenameRequest[] = []
     const canvas = render(AlgorithmCanvas, {

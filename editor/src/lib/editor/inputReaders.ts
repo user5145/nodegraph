@@ -1,20 +1,31 @@
 import type { AlgorithmBlock, BlockKind } from '$lib/editor/algorithmDefinition'
 import { blockKey } from './blockKey'
+import { exportsOf } from './exportsOf'
 import { isLoop } from './isLoop'
 import { loopValuesOf } from './loopValuesOf'
 import { readsOf } from './readsOf'
 
-type Around = ReadonlyMap<string, ReadonlySet<string>>
+/** A canvas around the one being read, with the canvases around it in turn: nearest first. */
+type Around = {
+  /** What it provides by name: its blocks, constants included, loop outputs and its loop's values. */
+  provided: ReadonlySet<string>
+  /** The loop on it that the reader is inside of: its blocks can't read the loop itself. */
+  entered: string
+  /** The entered loop's own variables, as `<loop>.<name>`. */
+  variables: ReadonlySet<string>
+  outer: Around | null
+}
 
 /**
  * Who reads what isn't made on their own canvas, with the block keys of the readers: host inputs,
- * ids nothing on the reader's canvas provides; and loop variables, `<loop>.<name>` of a repeat loop
- * around the reader. Follows the library's order of resolving an id:
- * a dotted name (a loop here, else a loop around), a block, a loop value, a run input.
+ * ids nothing on the reader's canvas or the canvases around provides; and loop variables,
+ * `<loop>.<name>` of a repeat loop around the reader. Follows the library's order of resolving an
+ * id: a block here (a dotted id by the block before the dot), a loop value, a value of a canvas
+ * around, nearest first, and only then a variable.
  */
 export function inputReaders(nodes: AlgorithmBlock[]): ReadonlyMap<string, string[]> {
   const readers = new Map<string, string[]>()
-  collect(nodes, null, [], new Map(), readers)
+  collect(nodes, null, [], null, readers)
   return readers
 }
 
@@ -22,17 +33,19 @@ function collect(
   nodes: AlgorithmBlock[],
   loop: BlockKind | null,
   path: string[],
-  around: Around,
+  around: Around | null,
   readers: Map<string, string[]>,
 ) {
   const blocks = new Set(nodes.map((node) => node.name))
+  const loopValues = loop === null ? [] : loopValuesOf(loop)
   const provided = new Set([
-    ...blocks,
-    ...(loop === null ? [] : loopValuesOf(loop)),
+    ...nodes.flatMap(exportsOf),
+    ...loopValues,
   ])
   for (const node of nodes) {
     for (const id of readsOf(node)) {
-      if (!fromOutside(id, blocks, provided, around)) continue
+      if (blocks.has(id.split('.')[0]) || loopValues.includes(id)) continue
+      if (!readFromOutside(id, around)) continue
       const known = readers.get(id)
       if (known === undefined)
         readers.set(id, [
@@ -42,16 +55,6 @@ function collect(
     }
     const kind = node.type
     if (!isLoop(kind)) continue
-    const inside =
-      kind.kind === 'RepeatLoop'
-        ? new Map([
-            ...around,
-            [
-              node.name,
-              new Set(kind.variables.map((variable) => variable.name)),
-            ],
-          ])
-        : around
     collect(
       kind.nodes,
       kind,
@@ -59,21 +62,27 @@ function collect(
         ...path,
         node.name,
       ],
-      inside,
+      {
+        provided,
+        entered: node.name,
+        variables: new Set(
+          kind.kind === 'RepeatLoop'
+            ? Object.keys(kind.variables).map((variable) => `${node.name}.${variable}`)
+            : [],
+        ),
+        outer: around,
+      },
       readers,
     )
   }
 }
 
-// A dotted name is a loop's output when that loop is on this canvas, else a variable of a loop around.
-function fromOutside(
-  id: string,
-  blocks: Set<string>,
-  provided: Set<string>,
-  around: Around,
-): boolean {
-  const dot = id.indexOf('.')
-  if (dot < 0) return !provided.has(id)
-  const loop = id.slice(0, dot)
-  return !blocks.has(loop) && (around.get(loop)?.has(id.slice(dot + 1)) ?? false)
+// A host input when no canvas around provides it; a dotted id only ever counts as a loop variable.
+function readFromOutside(id: string, around: Around | null): boolean {
+  for (let level = around; level !== null; level = level.outer)
+    if (level.provided.has(id) && id.split('.')[0] !== level.entered) return false
+  if (!id.includes('.')) return true
+  for (let level = around; level !== null; level = level.outer)
+    if (level.variables.has(id)) return true
+  return false
 }

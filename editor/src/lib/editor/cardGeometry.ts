@@ -16,10 +16,10 @@ export const CARD = {
   margin: 40,
   /** Dragged moves and resizes snap to this. */
   grid: 10,
-  /** A loop card's left column, its input rows; its inner canvas starts beside it. */
+  /** A loop card's left column, its input rows or a repeat loop's variables; its inner canvas starts beside it. */
   loopInputs: 360,
-  /** The inner edge of a repeat loop's canvas: its variables' updates, stop rules (with their condition and value) and outputs. */
+  /** The inner edge of a repeat loop's canvas: its stop rules (with their condition and the number compared with) and outputs. */
   repeatEdge: 300,
-  /** The inner edge of a search loop's canvas: its score and outputs, each a label and a pipe. */
+  /** The inner edge of a search loop's canvas: its best output and outputs, each a label and a pipe. */
   searchEdge: 220,
 } as const

@@ -1,8 +1,13 @@
 <script lang="ts">
 import { tick, untrack } from 'svelte'
 import type { Attachment } from 'svelte/attachments'
-import type { AlgorithmBlock, AlgorithmDefinition } from '$lib/editor/algorithmDefinition'
+import type {
+  AlgorithmBlock,
+  AlgorithmDefinition,
+  VariableValue,
+} from '$lib/editor/algorithmDefinition'
 import Button from '$lib/ui/Button.svelte'
+import Select from '$lib/ui/Select.svelte'
 import AlgorithmCanvas from './AlgorithmCanvas.svelte'
 import { blockKey } from './blockKey'
 import BlockSettings from './BlockSettings.svelte'
@@ -18,6 +23,8 @@ import { isLoop } from './isLoop'
 import { KIND_LABELS } from './kindLabels'
 import { loopNameProblem } from './loopNameProblem'
 import LoopPartName from './LoopPartName.svelte'
+import NumberField from './NumberField.svelte'
+import { numberedName } from './numberedName'
 import { outputRowsOf } from './outputRowsOf'
 import { pipeTarget } from './pipeTarget'
 import type { RenameRequest } from './renameRequest'
@@ -27,7 +34,9 @@ import SourcePicker from './SourcePicker.svelte'
 
 // One block on a canvas: its input rows (ports pipes land on), its output dot (or a loop's output
 // rows), the problems that name it, and on its bottom line the Settings and Delete buttons. A
-// loop's card holds its inner canvas beside its input rows, its output rows in the top-right corner.
+// loop's card holds its inner canvas beside its input rows, its output rows in the top-right corner;
+// a repeat loop's variables, each with the number it starts from, stand where the input rows do. A
+// variable change ends with a row picking another variable to set.
 // The header is the drag handle; a click on the name, or Enter, edits it in place.
 type Props = {
   block: AlgorithmBlock
@@ -56,7 +65,7 @@ type Props = {
   nameProblem: (name: string) => string
   /** The constants of this card's canvas, which its input rows hold. */
   ports: ConstantPorts
-  /** Renames a block, or a loop's input, variable or output; whoever owns the definition rewires their readers. */
+  /** Renames a block, or a loop's variable or output; whoever owns the definition rewires their readers. */
   onrename: (request: RenameRequest) => void
   ondelete: () => void
 }
@@ -100,6 +109,25 @@ const canvasKey = $derived(path.join('/'))
 const rows = $derived(inputRowsOf(block))
 const outputs = $derived(outputRowsOf(block))
 const loopKind = $derived(isLoop(block.type) ? block.type : undefined)
+const repeat = $derived(block.type.kind === 'RepeatLoop' ? block.type : undefined)
+const change = $derived(block.type.kind === 'ChangeVariable' ? block.type : undefined)
+// A variable change sets a variable of a repeat loop around it, or one the host passes in.
+const settable = $derived(
+  change === undefined
+    ? []
+    : [
+        ...scope.variables.map((variable) => ({
+          value: variable,
+          label: variable,
+          group: 'Loop variables',
+        })),
+        ...scope.runInputs.map((input) => ({
+          value: input,
+          label: input,
+          group: 'From the host',
+        })),
+      ].filter((option) => !Object.hasOwn(change.variables, option.value)),
+)
 const innerPath = $derived([
   ...path,
   block.name,
@@ -115,8 +143,23 @@ function problemsNamed(name: string): ProblemPlace[] {
   )
 }
 
-function setInputUnit(index: number, unit: string) {
-  if (isLoop(block.type)) block.type.inputs[index].unitLabel = unit
+// A new variable starts at 0, under a name none of the loop's others has.
+function addVariable() {
+  if (block.type.kind !== 'RepeatLoop') return
+  const name = numberedName('variable', new Set(Object.keys(block.type.variables)))
+  block.type.variables[name] = {
+    kind: 'NumberValue',
+    value: 0,
+  }
+}
+
+function removeVariable(name: string) {
+  if (block.type.kind === 'RepeatLoop') delete block.type.variables[name]
+}
+
+// Set from nothing yet: its row, added with it, takes the pipe or the pick.
+function setVariable(variable: string) {
+  if (block.type.kind === 'ChangeVariable') block.type.variables[variable] = ''
 }
 
 const snapped = (value: number) => Math.max(0, Math.round(value / CARD.grid) * CARD.grid)
@@ -281,6 +324,9 @@ async function stopRename(refocus: boolean) {
         {#each rows as row, index (index)}
           {@render inputRow(row)}
         {/each}
+        {#if repeat}
+          {@render variableRows(repeat.variables)}
+        {/if}
       </div>
       <div class="inner" style:padding="{CARD.loopPadding}px">
         <AlgorithmCanvas
@@ -317,6 +363,22 @@ async function stopRename(refocus: boolean) {
     {#each rows as row, index (index)}
       {@render inputRow(row)}
     {/each}
+    {#if change}
+      <div class="row" style:height="{CARD.row}px">
+        <span class="label">set</span>
+        <span class="source">
+          <!-- Made anew after each variable added, so it shows its placeholder again. -->
+          {#key Object.keys(change.variables).length}
+            <Select
+              label="{block.name}: set another variable"
+              placeholder={settable.length > 0 ? 'variable' : 'no variable to set'}
+              options={settable}
+              onValueChange={setVariable}
+            />
+          {/key}
+        </span>
+      </div>
+    {/if}
   {/if}
 
   {#each mine as problem, index (index)}
@@ -333,6 +395,44 @@ async function stopRename(refocus: boolean) {
   <span class="resize" title="Drag to resize" aria-hidden="true" {@attach resizeCard}></span>
 </article>
 
+{#snippet variableRows(variables: Record<string, VariableValue>)}
+  <p class="row heading" style:height="{CARD.row}px">Variables, at the first run</p>
+  {#each Object.entries(variables) as [name, start] (name)}
+    <div class="row" style:height="{CARD.row}px">
+      <LoopPartName
+        part="variable"
+        {name}
+        loop={block.name}
+        nameProblem={(to) => loopNameProblem(block, 'variable', to, name)}
+        onrename={(to) => onrename({ what: 'variable', path, loop: block.name, from: name, to })}
+      />
+      <span class="source">
+        <NumberField
+          value={start.value}
+          label="{block.name} {name}: at the first run"
+          onchange={(value) => value !== null && (start.value = value)}
+        />
+        <Button
+          type="button"
+          variant="secondary"
+          class="remove-variable"
+          aria-label="Remove variable {name} of {block.name}"
+          title="Remove variable"
+          onclick={() => removeVariable(name)}
+        >
+          ✕
+        </Button>
+      </span>
+    </div>
+  {/each}
+  <div class="row" style:height="{CARD.row}px">
+    <span></span>
+    <span class="source">
+      <Button type="button" variant="secondary" onclick={addVariable}>Add a variable</Button>
+    </span>
+  </div>
+{/snippet}
+
 {#snippet inputRow(row: InputRow)}
   {@const constant = ports.named(row.id)}
   <div
@@ -345,20 +445,7 @@ async function stopRename(refocus: boolean) {
     {@attach pipeTarget((id) => connectInput(block, row.place, id))}
   >
     <span class="port" class:piped={scope.blocks.includes(row.id)} aria-hidden="true"></span>
-    {#if row.place.kind === 'loopInput' && loopKind !== undefined}
-      {@const index = row.place.index}
-      <LoopPartName
-        part="input"
-        name={row.label}
-        unit={loopKind.inputs[index]?.unitLabel ?? ''}
-        loop={block.name}
-        nameProblem={(name) => loopNameProblem(block, 'input', name, row.label)}
-        onrename={(to) => onrename({ what: 'input', path, loop: block.name, from: row.label, to })}
-        onunit={(unit) => setInputUnit(index, unit)}
-      />
-    {:else}
-      <span class="label" title={row.label}>{row.label}</span>
-    {/if}
+    <span class="label" title={row.label}>{row.label}</span>
     <span class="source">
       {#if constant}
         <ConstantPort
@@ -525,7 +612,8 @@ async function stopRename(refocus: boolean) {
     flex: 1;
     min-width: 0;
   }
-  .source > :global(.ui-btn.add-constant) {
+  .source > :global(.ui-btn.add-constant),
+  .source > :global(.ui-btn.remove-variable) {
     flex: none;
     width: 28px;
     height: 28px;
@@ -536,6 +624,12 @@ async function stopRename(refocus: boolean) {
     background: var(--accent-bg);
   }
   /* The spare row: a free port to connect a new input to, not an input yet. */
+  .row.heading {
+    margin: 0;
+    font-size: 11px;
+    line-height: 32px;
+    color: var(--text-h);
+  }
   .row.spare .port {
     border-style: dashed;
   }

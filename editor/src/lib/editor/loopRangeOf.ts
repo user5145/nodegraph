@@ -1,9 +1,8 @@
-import type { BlockKind, LoopRange } from '$lib/editor/algorithmDefinition'
+import type { BlockKind, RangedCandidates } from '$lib/editor/algorithmDefinition'
 
-/** The range of a repeat loop, or of a search loop's ranged candidates; undefined for anything else. */
-export function loopRangeOf(kind: BlockKind): LoopRange | undefined {
-  if (kind.kind === 'RepeatLoop') return kind.range
+/** The range of a search loop's ranged candidates; undefined for anything else. */
+export function loopRangeOf(kind: BlockKind): RangedCandidates | undefined {
   return kind.kind === 'SearchLoop' && kind.candidates.kind === 'Ranged'
-    ? kind.candidates.range
+    ? kind.candidates
     : undefined
 }

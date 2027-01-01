@@ -3,12 +3,11 @@ import { flushSync, mount, tick, unmount } from 'svelte'
 import { afterEach, describe, expect, it } from 'vitest'
 import LoopPartName from './LoopPartName.svelte'
 
-// A loop part's name: clicking it opens a popup to rename it, and an input's to set its unit too.
+// A loop part's name, a variable's or an output's: clicking it opens a popup to rename it.
 
 let target: HTMLElement
 let component: Record<string, unknown> | undefined
 let renamed: string[]
-let units: string[]
 
 afterEach(() => {
   if (component) unmount(component)
@@ -20,18 +19,15 @@ async function renderOpened() {
   target = document.createElement('div')
   document.body.appendChild(target)
   renamed = []
-  units = []
   component = mount(LoopPartName, {
     target,
     props: {
-      part: 'input',
+      part: 'output',
       name: 'income',
-      unit: 'EUR/mo',
       loop: 'savings',
       nameProblem: (name: string) =>
-        name === 'interest' ? 'A block here is already named interest.' : '',
+        name === 'spent' ? 'savings already has an output named spent.' : '',
       onrename: (name: string) => renamed.push(name),
-      onunit: (unit: string) => units.push(unit),
     },
   })
   flushSync()
@@ -44,7 +40,7 @@ async function renderOpened() {
 
 // The popup renders at the end of the page, outside the row.
 function popup(): HTMLElement {
-  return document.querySelector('[aria-label="Input income of savings"]') as HTMLElement
+  return document.querySelector('[aria-label="Output income of savings"]') as HTMLElement
 }
 
 function commit(input: HTMLInputElement, value: string) {
@@ -62,14 +58,14 @@ function commit(input: HTMLInputElement, value: string) {
   flushSync()
 }
 
-describe('a loop input name', () => {
-  it('given its name, when clicked, then a popup opens with its name selected and its unit', async () => {
+describe('a loop output name', () => {
+  it('given its name, when clicked, then a popup opens with its name selected, and nothing else to set', async () => {
     await renderOpened()
 
-    const [name, unit] = popup().querySelectorAll('input')
-    expect(target.textContent?.replace(/\s+/g, ' ').trim()).toBe('income EUR/mo')
-    expect(document.activeElement).toBe(name)
-    expect(unit.value).toBe('EUR/mo')
+    const fields = popup().querySelectorAll('input')
+    expect(target.textContent?.trim()).toBe('income')
+    expect(fields).toHaveLength(1)
+    expect(document.activeElement).toBe(fields[0])
   })
 
   it('given its popup, when a free name is committed, then it is renamed', async () => {
@@ -85,20 +81,10 @@ describe('a loop input name', () => {
   it('given its popup, when a taken name is typed, then it says why and nothing is renamed', async () => {
     await renderOpened()
 
-    commit(popup().querySelectorAll('input')[0], 'interest')
+    commit(popup().querySelectorAll('input')[0], 'spent')
 
-    expect(popup().textContent).toContain('A block here is already named interest.')
+    expect(popup().textContent).toContain('savings already has an output named spent.')
     expect(renamed).toEqual([])
-  })
-
-  it('given its popup, when a unit is committed, then it is handed back', async () => {
-    await renderOpened()
-
-    commit(popup().querySelectorAll('input')[1], 'm/s')
-
-    expect(units).toEqual([
-      'm/s',
-    ])
   })
 })
 

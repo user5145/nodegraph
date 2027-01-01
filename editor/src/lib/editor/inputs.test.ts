@@ -20,8 +20,9 @@ describe('who reads what the run brings', () => {
       'savings/interest',
       'savings/nextBalance',
     ])
-    expect(readers.get('deposit')).toEqual([
-      'savings',
+    expect(readers.get('savings.month')).toEqual([
+      'savings/fee',
+      'savings/nextMonth',
     ])
     expect(readers.get('highBonus')).toEqual([
       'savings/bonus',
@@ -31,15 +32,30 @@ describe('who reads what the run brings', () => {
 
   it("given a loop value, when read inside the loop and outside it, then only the outside read is the host's", () => {
     const definition = savingsDefinition()
+    const pick = newBlock('SearchLoop', 'pick', 0, 0)
+    if (pick.type.kind !== 'SearchLoop') throw new Error('a search loop')
+    pick.type.nodes.push(
+      lambda('tried', [
+        'candidate',
+      ]),
+    )
     definition.nodes.push(
+      pick,
       lambda('day', [
-        'month',
+        'candidate',
       ]),
     )
 
-    expect(inputReaders(definition.nodes).get('month')).toEqual([
+    expect(inputReaders(definition.nodes).get('candidate')).toEqual([
       'day',
     ])
+  })
+
+  it('given a block around the loop, when read inside by name, then that read is no host input', () => {
+    const definition = savingsDefinition()
+    definition.nodes.push(lambda('rate', []))
+
+    expect(inputReaders(definition.nodes).has('rate')).toBe(false)
   })
 
   it("given a block taking a loop's name inside the loop, when read, then a dotted read there is that block's output, not the loop's variable", () => {
@@ -64,16 +80,16 @@ describe('who reads what the run brings', () => {
     const check = newBlock('RepeatLoop', 'check', 0, 0)
     if (savings.kind !== 'RepeatLoop' || check.type.kind !== 'RepeatLoop')
       throw new Error('fixture changed')
-    check.type.variables.push({
-      name: 'seen',
-      start: '',
-      update: '',
-    })
+    check.type.variables.seen = {
+      kind: 'NumberValue',
+      value: 0,
+    }
     savings.nodes.push(check)
 
     expect(loopVariablesOf(definition.nodes)).toEqual([
       'check.seen',
       'savings.balance',
+      'savings.month',
     ])
   })
 
@@ -91,6 +107,7 @@ describe('who reads what the run brings', () => {
     expect(scope.runInputs).toContain('fatPercent')
     expect(scope.variables).toEqual([
       'savings.balance',
+      'savings.month',
     ])
   })
 })
@@ -108,10 +125,10 @@ describe('adding a host input', () => {
     expect(problem('rate')).toBe('rate is already listed.')
   })
 
-  it('given the name of a block or a loop value anywhere, when checked, then it is refused', () => {
+  it('given the name of a block anywhere, a constant too, when checked, then it is refused', () => {
     const taken = 'is a block or a loop value: blocks in its reach would read that instead.'
     expect(problem('interest')).toBe(`interest ${taken}`)
-    expect(problem('month')).toBe(`month ${taken}`)
+    expect(problem('goal')).toBe(`goal ${taken}`)
   })
 
   it('given a malformed or reserved name, when checked, then the naming rule says why', () => {

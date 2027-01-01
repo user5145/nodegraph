@@ -1,4 +1,4 @@
-/** A part of a loop range the loop reads around itself when it starts. */
+/** A part of a search loop's range, read around the loop when it starts. */
 export type RangePart = 'start' | 'end' | 'interval'
 
 export const RANGE_PARTS: readonly RangePart[] = [
@@ -7,7 +7,7 @@ export const RANGE_PARTS: readonly RangePart[] = [
   'interval',
 ]
 
-/** How the editor names each part on a loop's rows: `month from`, `month to`, `month every`. */
+/** How the editor names each part on a loop's rows: `candidate from`, `candidate to`, `candidate every`. */
 export const RANGE_WORDS: Record<RangePart, string> = {
   start: 'from',
   end: 'to',

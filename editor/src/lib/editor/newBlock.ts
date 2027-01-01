@@ -9,11 +9,14 @@ export type NewBlockKind =
   | 'HostDynamicBlock'
   | 'RepeatLoop'
   | 'SearchLoop'
+  | 'ChangeVariable'
 
-// Inputs that keep their place connected or not: a threshold's three, a division's dividend.
+// Inputs that keep their place connected or not: a threshold's three, a division's dividend, the
+// input a variable change passes on.
 const FIXED_PLACES: Partial<Record<NewBlockKind, number>> = {
   Threshold: 3,
   Divide: 1,
+  ChangeVariable: 1,
 }
 
 /**
@@ -63,9 +66,7 @@ function kindOf(kind: NewBlockKind): AlgorithmBlock['type'] {
     case 'RepeatLoop':
       return {
         kind: 'RepeatLoop',
-        range: rangeOf('run'),
-        inputs: [],
-        variables: [],
+        variables: {},
         breakWhen: [],
         nodes: [],
         outputs: [],
@@ -74,14 +75,22 @@ function kindOf(kind: NewBlockKind): AlgorithmBlock['type'] {
       return {
         kind: 'SearchLoop',
         compareBy: 'HigherWins',
-        score: '',
-        inputs: [],
+        bestOutput: '',
+        // Unconnected here: adding the loop to a canvas wires each part to a constant there, 1 to 10
+        // every 1, each changed on its row of the loop's card (wireRangeConstants).
         candidates: {
           kind: 'Ranged',
-          range: rangeOf('value'),
+          start: '',
+          end: '',
+          interval: '',
         },
         nodes: [],
         outputs: [],
+      }
+    case 'ChangeVariable':
+      return {
+        kind: 'ChangeVariable',
+        variables: {},
       }
     case 'Axes':
       return {
@@ -125,17 +134,5 @@ function pointOf(x: number, y: number) {
         axisId: 'y',
       },
     ],
-  }
-}
-
-// Unconnected here: adding the loop to a canvas wires each part to a constant there, 1 to 10 every 1,
-// each changed on its row of the loop's card (wireRangeConstants).
-function rangeOf(id: string) {
-  return {
-    id,
-    unitLabel: '',
-    start: '',
-    end: '',
-    interval: '',
   }
 }

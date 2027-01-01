@@ -11,8 +11,8 @@ import { wireRangeConstants } from './wireRangeConstants'
 /**
  * Adds a new block of [kind] to the canvas at [path] (loop names from the top level), under a free
  * name and at the first free spot in that canvas's top row. [kept] are the host inputs the editor
- * lists, read or not, which the name keeps clear of too. A new loop comes with constants for its
- * range. Returns its block key, or '' when the path leads to no canvas.
+ * lists, read or not, which the name keeps clear of too. A new search loop comes with constants for
+ * its range. Returns its block key, or '' when the path leads to no canvas.
  */
 export function addBlock(
   definition: AlgorithmDefinition,

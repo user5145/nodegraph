@@ -11,4 +11,5 @@ export const KIND_LABELS: Record<BlockKind['kind'], string> = {
   Axes: 'Table',
   RepeatLoop: 'Repeat loop',
   SearchLoop: 'Search loop',
+  ChangeVariable: 'Change variables',
 }

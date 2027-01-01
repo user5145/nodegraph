@@ -24,7 +24,6 @@ import { movedBlockKey } from '$lib/editor/movedBlockKey'
 import type { NewBlockKind } from '$lib/editor/newBlock'
 import { renameBlock } from '$lib/editor/renameBlock'
 import { renameLoopOutput } from '$lib/editor/renameLoopOutput'
-import { renameLoopInput } from '$lib/editor/renameLoopInput'
 import { renameLoopVariable } from '$lib/editor/renameLoopVariable'
 import type { RenameRequest } from '$lib/editor/renameRequest'
 import { revealBlock } from '$lib/editor/revealBlock'
@@ -87,7 +86,6 @@ function rename(request: RenameRequest) {
   if (request.what === 'output') renameLoopOutput(definition.nodes, path, request.loop, from, to)
   else if (request.what === 'variable')
     renameLoopVariable(definition.nodes, path, request.loop, from, to)
-  else if (request.what === 'input') renameLoopInput(definition.nodes, path, request.loop, from, to)
   else {
     renameBlock(definition.nodes, path, from, to)
     if (selectedLoop !== null)

@@ -16,15 +16,7 @@ const block = (name: string, type: object) => ({
 
 const repeatLoop = (nodes: object[]) =>
   block('savings', {
-    range: {
-      id: 'month',
-      unitLabel: 'mo',
-      start: 'start',
-      end: 'end',
-      interval: 'step',
-    },
-    inputs: [],
-    variables: [],
+    variables: {},
     breakWhen: [],
     nodes,
     outputs: [],
@@ -126,6 +118,64 @@ describe('the definition format', () => {
     expect(imported(fileOf(table('balance')))).toBe(true)
     expect(imported(fileOf(table(null)))).toBe(true)
     expect(imported(fileOf(table(undefined)))).toBe(false)
+  })
+
+  it('given a repeat loop, when exported, then its variables map names to starting numbers, its stop rule compares with a block, and its variable change maps variables to what they get, as the library reads them', () => {
+    const exported = JSON.parse(writeJson(savingsDefinition(), AlgorithmDefinition))
+
+    const savings = exported.nodes[0].type
+    const carry = savings.nodes.find((node: { name: string }) => node.name === 'carry')
+
+    expect(savings.variables).toEqual({
+      balance: {
+        kind: 'NumberValue',
+        value: 0,
+      },
+      month: {
+        kind: 'NumberValue',
+        value: 1,
+      },
+    })
+    expect(savings.breakWhen).toEqual([
+      {
+        condition: 'AtLeast',
+        inputId: 'carry',
+        comparedTo: 'goal',
+      },
+    ])
+    expect(carry.type).toEqual({
+      variables: {
+        'savings.balance': 'nextBalance',
+        'savings.month': 'nextMonth',
+      },
+      kind: 'ChangeVariable',
+    })
+  })
+
+  it('given a repeat loop in the old shape, with a range and a list of variables, when imported, then the file is refused', () => {
+    const old = block('savings', {
+      range: {
+        id: 'month',
+        unitLabel: 'mo',
+        start: 'start',
+        end: 'end',
+        interval: 'step',
+      },
+      inputs: [],
+      variables: [
+        {
+          name: 'balance',
+          start: 'deposit',
+          update: 'nextBalance',
+        },
+      ],
+      breakWhen: [],
+      nodes: [],
+      outputs: [],
+      kind: 'RepeatLoop',
+    })
+
+    expect(imported(fileOf(old))).toBe(false)
   })
 
   it('given a lambda, when exported, then it is a host block with no mock Wasm yet', () => {

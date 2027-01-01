@@ -1,23 +1,18 @@
 import type { AlgorithmBlock } from '$lib/editor/algorithmDefinition'
+import { isLoop } from './isLoop'
 
-/** What a block makes readable beside it: its name, or a loop's `loop.output` values. */
+/** What a block makes readable beside it: its name, or a loop's `loop.output` values and a search's `loop.winner`. */
 export function exportsOf(node: AlgorithmBlock): string[] {
-  const name = node.name
   const kind = node.type
-  if (kind.kind === 'RepeatLoop') return kind.outputs.map((output) => `${name}.${output.name}`)
-  if (kind.kind !== 'SearchLoop')
+  if (!isLoop(kind))
     return [
-      name,
+      node.name,
     ]
-  const ranged =
-    kind.candidates.kind === 'Ranged'
-      ? [
-          `${name}.${kind.candidates.range.id}`,
-        ]
-      : []
-  return [
-    `${name}.winner`,
-    ...ranged,
-    ...kind.outputs.map((output) => `${name}.${output.name}`),
-  ]
+  const outputs = kind.outputs.map((output) => `${node.name}.${output.name}`)
+  return kind.kind === 'SearchLoop'
+    ? [
+        `${node.name}.winner`,
+        ...outputs,
+      ]
+    : outputs
 }

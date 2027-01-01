@@ -1,41 +1,31 @@
 <script lang="ts">
 import { type AlgorithmBlock, CompareBy } from '$lib/editor/algorithmDefinition'
 import Select from '$lib/ui/Select.svelte'
-import RangeFields from './RangeFields.svelte'
 
-// A loop's settings: its range's name and unit, and a search's best-score rule. A repeat loop runs
-// its blocks once per range value; a search loop runs them once per candidate and keeps the best
-// score. Inputs, variables and outputs are added, renamed and removed on the card and its edge.
+// A search loop's settings: which candidate wins. It runs its blocks once per candidate and keeps
+// the one whose best output is highest or lowest; the output itself, and the loop's outputs, are
+// piped on its inner edge, and its range is read on its card's rows.
 type Props = {
   block: AlgorithmBlock
 }
 let { block = $bindable() }: Props = $props()
 
-const repeat = $derived(block.type.kind === 'RepeatLoop' ? block.type : undefined)
 const search = $derived(block.type.kind === 'SearchLoop' ? block.type : undefined)
-const ranged = $derived(search?.candidates.kind === 'Ranged' ? search.candidates : undefined)
 </script>
-
-{#if repeat}
-  <RangeFields bind:range={repeat.range} caption="Runs for each" />
-{/if}
 
 {#if search}
   <div class="row">
     <Select
       label="Best candidate"
       options={[
-        { value: CompareBy.enum.HigherWins, label: 'Higher score wins' },
-        { value: CompareBy.enum.LowerWins, label: 'Lower score wins' },
+        { value: CompareBy.enum.HigherWins, label: 'Highest best output wins' },
+        { value: CompareBy.enum.LowerWins, label: 'Lowest best output wins' },
       ]}
       value={search.compareBy}
       onValueChange={(value) => (search.compareBy = value as CompareBy)}
     />
   </div>
-  <p class="heading">The score is piped on the loop's inner edge.</p>
-  {#if ranged}
-    <RangeFields bind:range={ranged.range} caption="One candidate for each" />
-  {/if}
+  <p class="heading">The best output is piped on the loop's inner edge.</p>
 {/if}
 
 <style>

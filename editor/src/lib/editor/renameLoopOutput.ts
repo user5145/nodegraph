@@ -2,10 +2,12 @@ import type { AlgorithmBlock } from '$lib/editor/algorithmDefinition'
 import { canvasesAlong } from './canvasesAlong'
 import { isLoop } from './isLoop'
 import { rewireCanvas } from './rewireCanvas'
+import { rewireInside } from './rewireInside'
 
 /**
  * Renames output [from] of the loop [loopName], on the canvas at [path], to [to]: what reads it as
- * `loop.output` on that canvas, and the loop around it, read the new name.
+ * `loop.output` on that canvas, the loop around it, and the loops beside it from inside, read the
+ * new name.
  */
 export function renameLoopOutput(
   nodes: AlgorithmBlock[],
@@ -23,5 +25,8 @@ export function renameLoopOutput(
   if (output === undefined) return
   output.name = to
   const old = `${loopName}.${from}`
-  rewireCanvas(level.nodes, level.loop, (id) => (id === old ? `${loopName}.${to}` : id))
+  const renamed = (id: string) => (id === old ? `${loopName}.${to}` : id)
+  rewireCanvas(level.nodes, level.loop, renamed)
+  // The loop's own blocks can't read its outputs.
+  for (const node of level.nodes) if (node.name !== loopName) rewireInside(node, loopName, renamed)
 }

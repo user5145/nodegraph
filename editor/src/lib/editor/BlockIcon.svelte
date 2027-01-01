@@ -37,6 +37,10 @@ let { kind }: Props = $props()
       <!-- round and round -->
       <path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3" />
       <path d="M18 3v4h-4" />
+    {:else if kind === 'ChangeVariable'}
+      <!-- a value going into a variable -->
+      <path d="M3 12h9M9 8l4 4-4 4" />
+      <rect x="15" y="6" width="6" height="12" rx="1.5" />
     {:else}
       <!-- searching -->
       <circle cx="10" cy="10" r="6" />

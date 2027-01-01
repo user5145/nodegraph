@@ -8,8 +8,8 @@ import TableSettings from './TableSettings.svelte'
 import ThresholdSettings from './ThresholdSettings.svelte'
 
 // A block's Settings button, on the bottom line of its card, and the settings it opens in a popup
-// under the card: over the canvas, so no card changes size or place. A lambda has none: its id is its
-// name, and its inputs are on the card.
+// under the card: over the canvas, so no card changes size or place. A lambda, a repeat loop and a
+// variable change have none: all they hold is on their card.
 type Props = {
   block: AlgorithmBlock
   /** The card the popup opens under. */
@@ -18,9 +18,15 @@ type Props = {
 let { block = $bindable(), card }: Props = $props()
 
 const kind = $derived(block.type.kind)
+const WITHOUT_SETTINGS: readonly string[] = [
+  'Constant',
+  'HostDynamicBlock',
+  'RepeatLoop',
+  'ChangeVariable',
+]
 </script>
 
-{#if kind !== 'HostDynamicBlock' && kind !== 'Constant'}
+{#if !WITHOUT_SETTINGS.includes(kind)}
   <Popover label="{block.name} settings" anchor={card}>
     {#snippet trigger(props)}
       <Button {...props} type="button" variant="secondary">Settings</Button>

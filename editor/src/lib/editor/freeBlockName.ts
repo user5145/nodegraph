@@ -12,11 +12,13 @@ const BASES: Record<BlockKind['kind'], string> = {
   HostDynamicBlock: 'lambda',
   RepeatLoop: 'repeat',
   SearchLoop: 'search',
+  ChangeVariable: 'change',
 }
 
 /**
  * The first of threshold1, threshold2… (by [kind]) that no block on the canvas of [nodes] has and
- * that the canvas doesn't read as a loop value or a host input, so the new block takes no reads over.
+ * that the canvas doesn't read as a loop value, a value of a canvas around or a host input, so the
+ * new block takes no reads over.
  */
 export function freeBlockName(
   kind: BlockKind['kind'],

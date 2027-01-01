@@ -81,6 +81,7 @@ describe('what a new block is called', () => {
       blocks: [],
       constants: [],
       loopValues: [],
+      around: [],
       variables: [],
       runInputs: [
         'threshold2',
@@ -89,6 +90,7 @@ describe('what a new block is called', () => {
 
     expect(freeBlockName('Threshold', nodes, scope)).toBe('threshold4')
     expect(freeBlockName('RepeatLoop', nodes, scope)).toBe('repeat1')
+    expect(freeBlockName('ChangeVariable', nodes, scope)).toBe('change1')
   })
 })
 
@@ -141,26 +143,23 @@ describe('adding a block', () => {
     expect(added?.name).toBe('threshold1')
     expect(added?.type.kind).toBe('Threshold')
     expect(added?.uiPosY).toBe(20)
-    expect(added?.uiPosX).toBeGreaterThanOrEqual(560 + 240 + 40)
-    // savings, report and the savings range's three constants, as before
-    expect(definition.nodes).toHaveLength(5)
+    expect(added?.uiPosX).toBeGreaterThanOrEqual(840 + 240 + 40)
+    // savings and report, as before
+    expect(definition.nodes).toHaveLength(2)
   })
 
-  it('given the top level, when a loop is added, then it is an empty loop whose range reads constants beside it', () => {
+  it('given the top level, when a repeat loop is added, then it is an empty loop, with no variables or stop rules yet', () => {
     const definition = savingsDefinition()
 
     addBlock(definition, [], 'RepeatLoop', [])
 
     const added = definition.nodes.find((node) => node.name === 'repeat1')
-    expect(added?.type).toMatchObject({
+    expect(added?.type).toEqual({
       kind: 'RepeatLoop',
+      variables: {},
+      breakWhen: [],
       nodes: [],
       outputs: [],
-      range: {
-        start: 'runFrom',
-        end: 'runTo',
-        interval: 'runEvery',
-      },
     })
     expect(scopeOf(definition, []).blocks).toContain('savings.nextBalance')
   })
@@ -178,8 +177,8 @@ describe('adding a block', () => {
         [],
       ),
     ).toBe('')
-    // savings, report and the savings range's three constants, as before
-    expect(definition.nodes).toHaveLength(5)
+    // savings and report, as before
+    expect(definition.nodes).toHaveLength(2)
   })
 })
 

@@ -1,11 +1,11 @@
 import type { AlgorithmBlock } from '$lib/editor/algorithmDefinition'
 import { connectInput } from './connectInput'
 import type { InputPlace } from './inputRowsOf'
+import { placeConstant } from './placeConstant'
 
 /**
- * Puts a constant [name] = [value], no unit, on the canvas of [nodes] and points the row at [place]
- * of [block] at it, instead of what it read; [name] must be free there. Its place and size stay 0:
- * the editor shows it in that row, never as a card.
+ * Puts a constant [name] = [value] on the canvas of [nodes] and points the row at [place] of
+ * [block] at it, instead of what it read; [name] must be free there.
  */
 export function addConstant(
   nodes: AlgorithmBlock[],
@@ -14,18 +14,6 @@ export function addConstant(
   name: string,
   value: number,
 ) {
-  nodes.push({
-    name: name,
-    type: {
-      kind: 'Constant',
-      value,
-      unitLabel: '',
-    },
-    input: [],
-    uiPosX: 0,
-    uiPosY: 0,
-    minWidth: 0,
-    minHeight: 0,
-  })
+  placeConstant(nodes, name, value)
   connectInput(block, place, name)
 }

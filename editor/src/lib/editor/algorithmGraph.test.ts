@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { lambda, savingsDefinition, threshold } from './__fixtures__/savingsDefinition'
+import type { AlgorithmBlock } from '$lib/editor/algorithmDefinition'
+import {
+  changeVariable,
+  lambda,
+  savingsDefinition,
+  threshold,
+} from './__fixtures__/savingsDefinition'
 import { canvasBox } from './canvasBox'
 import { CARD } from './cardGeometry'
+import { compareWithNumber } from './compareWithNumber'
 import { connectEdge } from './connectEdge'
 import { type EdgeRow, edgeRowsOf } from './edgeRowsOf'
 import { inputRowsOf } from './inputRowsOf'
@@ -18,6 +25,10 @@ const savingsLoop = () => {
   return savings
 }
 const innerNodes = () => savingsLoop().nodes
+const insideSavings = () =>
+  scopeOf(savingsDefinition(), [
+    'savings',
+  ])
 
 describe('input rows', () => {
   it('given a threshold, when its rows are listed, then they are compared, if above, otherwise in order', () => {
@@ -43,32 +54,97 @@ describe('input rows', () => {
       'months',
     ])
   })
+
+  it('given a variable change, when its rows are listed, then the input it passes on comes first, then a row per variable it sets', () => {
+    const rows = inputRowsOf(
+      changeVariable('carry', 'nextBalance', {
+        'savings.balance': 'nextBalance',
+        'savings.month': '',
+      }),
+    )
+
+    expect(rows.map((row) => `${row.label}=${row.id}`)).toEqual([
+      'passes on=nextBalance',
+      'savings.balance=nextBalance',
+      'savings.month=',
+    ])
+  })
 })
 
 describe('scope', () => {
-  it("given the canvas inside a repeat loop, when scoped, then it offers the blocks, the loop value, the loop's variables and run inputs", () => {
-    const scope = scopeOf(savingsDefinition(), [
-      'savings',
-    ])
+  it("given the canvas inside a repeat loop, when scoped, then it offers the blocks, what is around the loop, the loop's variables and run inputs", () => {
+    const scope = insideSavings()
 
     expect(scope.blocks).toEqual([
       'interest',
       'bonus',
       'fee',
       'nextBalance',
+      'nextMonth',
+      'carry',
     ])
-    expect(scope.loopValues).toEqual([
-      'month',
+    expect(scope.constants).toEqual([
+      'oneMonth',
+      'goal',
+    ])
+    expect(scope.loopValues).toEqual([])
+    expect(scope.around).toEqual([
+      'report',
     ])
     expect(scope.variables).toEqual([
       'savings.balance',
+      'savings.month',
     ])
     expect(scope.runInputs).toEqual([
-      'deposit',
       'highBonus',
       'lowBonus',
       'rate',
     ])
+  })
+
+  it("given a search loop inside the repeat loop, when its canvas is scoped, then around it are the repeat loop's blocks, then the top level's, not the loops on the way in nor constants", () => {
+    const definition = savingsDefinition()
+    const savings = definition.nodes[0].type
+    if (savings.kind !== 'RepeatLoop') throw new Error('fixture changed')
+    savings.nodes.push(newBlock('SearchLoop', 'pick', 0, 600))
+
+    const scope = scopeOf(definition, [
+      'savings',
+      'pick',
+    ])
+
+    expect(scope.loopValues).toEqual([
+      'candidate',
+    ])
+    expect(scope.around).toEqual([
+      'interest',
+      'bonus',
+      'fee',
+      'nextBalance',
+      'nextMonth',
+      'carry',
+      'report',
+    ])
+  })
+
+  it('given a block inside the loop named like a block around it, when scoped, then around leaves that name out: the block inside takes its reads', () => {
+    const definition = savingsDefinition()
+    const savings = definition.nodes[0].type
+    if (savings.kind !== 'RepeatLoop') throw new Error('fixture changed')
+    savings.nodes.push(lambda('report', []))
+
+    expect(
+      scopeOf(definition, [
+        'savings',
+      ]).around,
+    ).toEqual([])
+  })
+
+  it('given a block around the loop named like what a block inside reads, when scoped, then that read is no run input', () => {
+    const definition = savingsDefinition()
+    definition.nodes.push(lambda('rate', []))
+
+    expect(scopeOf(definition, []).runInputs).not.toContain('rate')
   })
 
   it('given the top level, when scoped, then a repeat loop offers its outputs as loop.output', () => {
@@ -82,11 +158,11 @@ describe('scope', () => {
     const definition = savingsDefinition()
     definition.nodes.push(
       lambda('stray', [
-        'month',
+        'candidate',
       ]),
     )
 
-    expect(scopeOf(definition, []).runInputs).toContain('month')
+    expect(scopeOf(definition, []).runInputs).toContain('candidate')
   })
 })
 
@@ -111,6 +187,24 @@ describe('pipes', () => {
         to: 'nextBalance',
         row: 2,
       },
+      {
+        from: 'nextBalance',
+        output: -1,
+        to: 'carry',
+        row: 0,
+      },
+      {
+        from: 'nextBalance',
+        output: -1,
+        to: 'carry',
+        row: 1,
+      },
+      {
+        from: 'nextMonth',
+        output: -1,
+        to: 'carry',
+        row: 2,
+      },
     ])
   })
 
@@ -125,52 +219,45 @@ describe('pipes', () => {
     ])
   })
 
-  it("given a loop's canvas, when wired, then its variable's update and its output take pipes on the inner edge", () => {
+  it("given a loop's canvas, when wired, then its stop rule and its output take pipes on the inner edge", () => {
     const toEdge = wiresOf(innerNodes(), savingsLoop()).filter((wire) => wire.to === '')
 
     expect(toEdge).toEqual([
       {
-        from: 'nextBalance',
+        from: 'carry',
         output: -1,
         to: '',
         row: 1,
       },
       {
-        from: 'nextBalance',
+        from: 'carry',
         output: -1,
         to: '',
         // Below the stop rules' variable picker, a row without a port.
-        row: 7,
+        row: 5,
       },
     ])
   })
 
   it('given a listed search loop, when its reads are listed, then each candidate slot source counts', () => {
-    const search = {
+    const search: AlgorithmBlock = {
       ...lambda('best', []),
       type: {
-        kind: 'SearchLoop' as const,
-        compareBy: 'HigherWins' as const,
-        score: 'score',
-        inputs: [],
+        kind: 'SearchLoop',
+        compareBy: 'HigherWins',
+        bestOutput: 'score',
         candidates: {
-          kind: 'Listed' as const,
-          slots: [
-            {
-              id: 'fat',
-              unitLabel: '%',
-            },
-          ],
+          kind: 'Listed',
           candidates: [
             {
-              inputs: [
-                'lowFat',
-              ],
+              id: '1',
+              inputs: {
+                fat: 'lowFat',
+              },
             },
             {
-              inputs: [
-                null,
-              ],
+              id: '2',
+              inputs: {},
             },
           ],
         },
@@ -201,12 +288,12 @@ describe('canvas size', () => {
     const inner = canvasBox(innerNodes(), savingsDefinition().nodes[0])
 
     expect(inner.edge).toEqual({
-      x: 560 + CARD.width + CARD.margin,
+      x: 840 + CARD.width + CARD.margin,
       // Half a margin below the loop's one output row, which stands over the inner canvas's padding.
       y: CARD.row - CARD.loopPadding + CARD.margin / 2,
       width: CARD.repeatEdge,
     })
-    expect(inner.width).toBe(560 + CARD.width + CARD.margin + CARD.repeatEdge)
+    expect(inner.width).toBe(840 + CARD.width + CARD.margin + CARD.repeatEdge)
   })
 })
 
@@ -286,16 +373,14 @@ const edgeRowText = (row: EdgeRow): string => {
 }
 
 describe('inner edge', () => {
-  it('given a repeat loop with a variable, when its edge rows are listed, then its variables, its stop rules with a variable picker under them, and its outputs follow', () => {
+  it('given a repeat loop with variables, when its edge rows are listed, then its stop rules with a variable picker under them, and its outputs follow', () => {
     expect(edgeRowsOf(savingsLoop()).map(edgeRowText)).toEqual([
-      'Variables after each run',
-      'balance ← nextBalance',
-      'new variable ← ',
       'Stop when, after a run',
+      'stop rule 1 ← carry',
       'new stop rule ← ',
       '(variable picker)',
       'Outputs',
-      'nextBalance ← nextBalance',
+      'nextBalance ← carry',
       'new output ← ',
     ])
   })
@@ -303,7 +388,7 @@ describe('inner edge', () => {
   it('given a repeat loop without variables, when its edge rows are listed, then there is no variable picker', () => {
     const loop = {
       ...savingsLoop(),
-      variables: [],
+      variables: {},
     }
 
     expect(edgeRowsOf(loop).map(edgeRowText)).not.toContain('(variable picker)')
@@ -318,29 +403,32 @@ describe('inner edge', () => {
     expect(CARD.searchEdge).toBeLessThan(CARD.repeatEdge)
   })
 
-  it('given a block dropped on a variable, when connected, then the variable is updated from it', () => {
-    const loop = savingsLoop()
+  it('given a block dropped on the best-output port of a search loop, when connected, then the search keeps the candidate where it is best', () => {
+    const search = newBlock('SearchLoop', 'pick', 0, 0).type
 
     connectEdge(
-      loop,
+      search,
       {
-        kind: 'variable',
-        index: 0,
+        kind: 'bestOutput',
       },
-      'fee',
+      'yield',
+      insideSavings(),
     )
 
-    expect(loop.variables[0].update).toBe('fee')
+    expect(search.kind === 'SearchLoop' && search.bestOutput).toBe('yield')
   })
 
-  it('given a block, then a variable, dropped on the new-stop-rule port, when connected, then each makes a rule starting as more than 0; disconnecting one removes it', () => {
-    const loop = savingsLoop()
+  it('given a block, then a variable, dropped on the new-stop-rule port, when connected, then each makes a rule starting as more than a new constant 0; disconnecting one removes it', () => {
+    const loop = {
+      ...savingsLoop(),
+      breakWhen: [],
+    }
     const newRule = {
       kind: 'newStopRule' as const,
     }
 
-    connectEdge(loop, newRule, 'nextBalance')
-    connectEdge(loop, newRule, 'savings.balance')
+    connectEdge(loop, newRule, 'nextBalance', insideSavings())
+    connectEdge(loop, newRule, 'savings.balance', insideSavings())
     connectEdge(
       loop,
       {
@@ -348,33 +436,46 @@ describe('inner edge', () => {
         index: 0,
       },
       '',
+      insideSavings(),
     )
 
     expect(loop.breakWhen).toEqual([
       {
         condition: 'MoreThan',
         inputId: 'savings.balance',
-        value: 0,
+        comparedTo: 'constant2',
       },
     ])
+    expect(loop.nodes.find((node) => node.name === 'constant2')?.type).toEqual({
+      kind: 'Constant',
+      value: 0,
+      unitLabel: '',
+    })
   })
 
-  it('given a block dropped on the new-variable port, when connected, then a variable named after it starts unconnected', () => {
+  it('given a rule comparing with a constant, when a number is typed, then the constant takes it', () => {
     const loop = savingsLoop()
 
-    connectEdge(
-      loop,
-      {
-        kind: 'newVariable',
-      },
-      'fee',
-    )
+    compareWithNumber(loop.nodes, loop.breakWhen[0], 5000, insideSavings())
 
-    expect(loop.variables.at(-1)).toEqual({
-      name: 'fee',
-      start: '',
-      update: 'fee',
+    expect(loop.breakWhen[0].comparedTo).toBe('goal')
+    expect(loop.nodes.find((node) => node.name === 'goal')?.type).toMatchObject({
+      value: 5000,
     })
+  })
+
+  it('given a rule comparing with a block, when a number is typed, then it compares with a new constant of that number instead', () => {
+    const loop = savingsLoop()
+    loop.breakWhen[0].comparedTo = 'nextMonth'
+
+    compareWithNumber(loop.nodes, loop.breakWhen[0], 12, insideSavings())
+
+    expect(loop.breakWhen[0].comparedTo).toBe('constant1')
+    expect(loop.nodes.find((node) => node.name === 'constant1')?.type).toMatchObject({
+      kind: 'Constant',
+      value: 12,
+    })
+    expect(loop.nodes.find((node) => node.name === 'nextMonth')?.type.kind).toBe('Sum')
   })
 
   it('given a block dropped on the new-output port twice, when connected, then it is one output', () => {
@@ -383,11 +484,11 @@ describe('inner edge', () => {
       kind: 'newOutput' as const,
     }
 
-    connectEdge(loop, newOutput, 'bonus')
-    connectEdge(loop, newOutput, 'bonus')
+    connectEdge(loop, newOutput, 'bonus', insideSavings())
+    connectEdge(loop, newOutput, 'bonus', insideSavings())
 
     expect(loop.outputs.map((output) => `${output.name}=${output.from}`)).toEqual([
-      'nextBalance=nextBalance',
+      'nextBalance=carry',
       'bonus=bonus',
     ])
   })
@@ -398,7 +499,7 @@ describe('inner edge', () => {
       kind: 'newOutput' as const,
     }
 
-    connectEdge(loop, newOutput, 'check.nextBalance')
+    connectEdge(loop, newOutput, 'check.nextBalance', insideSavings())
 
     expect(loop.outputs.at(-1)).toEqual({
       name: 'nextBalance2',
@@ -416,6 +517,7 @@ describe('inner edge', () => {
         index: 0,
       },
       '',
+      insideSavings(),
     )
 
     expect(loop.outputs).toEqual([])
