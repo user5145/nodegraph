@@ -4,7 +4,11 @@ use crate::{AlgorithmDto, BreakRuleDto, InputValueDto};
 
 /// Names a table axis. Human-readable, for easier debugging.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Deref, Display)]
+#[derive(serde::Deserialize)]
 pub struct AxisId(String);
+
+#[cfg(feature = "uniffi")]
+uniffi::custom_newtype!(AxisId, String);
 
 impl AxisId {
     pub fn new(id: impl Into<String>) -> Self {
@@ -15,7 +19,11 @@ impl AxisId {
 /// Names what a block reads: another block, a run input, a loop's value. Human-readable, for easier
 /// debugging.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Deref, Display)]
+#[derive(serde::Deserialize)]
 pub struct InputId( String );
+
+#[cfg(feature = "uniffi")]
+uniffi::custom_newtype!(InputId, String);
 
 impl InputId {
     const MAX_NAME_LENGTH: usize = 64;
@@ -56,12 +64,16 @@ impl InputId {
 }
 
 #[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct PointValue {
     pub value: f64,
     pub axis_id: AxisId,
 }
 
 #[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 pub enum Step {
     Value {
         id: InputId,
@@ -82,6 +94,7 @@ pub enum Step {
 }
 
 #[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 pub enum RunOutcome {
     Completed {
         values: HashMap<InputId, InputValueDto>,
@@ -105,6 +118,7 @@ pub enum RunOutcome {
 }
 
 #[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 pub enum ValidationStatus {
     OK {
     },
@@ -115,8 +129,9 @@ pub enum ValidationStatus {
 }
 
 #[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 pub struct CandidateRun {
-    pub number: u32,
+    pub number: i64,
     pub won: bool,
     pub result: NodeResult,
     pub steps: Vec<Step>,
@@ -124,14 +139,16 @@ pub struct CandidateRun {
 
 /// One run of a repeat loop: its number (1…n), the variables as the run left them, and its steps.
 #[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 pub struct IterationRun {
-    pub number: u32,
+    pub number: i64,
     pub variables: HashMap<InputId, InputValueDto>,
     pub steps: Vec<Step>,
 }
 
 /// Out of range rules out only the candidate it happens in; an error stops the whole run.
 #[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 pub enum NodeResult {
     Success(InputValueDto),
     OutOfRange { reason: String },
@@ -139,12 +156,16 @@ pub enum NodeResult {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
+#[derive(serde::Deserialize)]
 pub enum Interpolation {
     Step,
     Linear,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
+#[derive(serde::Deserialize)]
 pub enum OutOfRangePolicy {
     Error,
     Clamp,
@@ -152,6 +173,8 @@ pub enum OutOfRangePolicy {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
+#[derive(serde::Deserialize)]
 pub enum CompareBy {
     HigherWins,
     LowerWins,
@@ -169,6 +192,8 @@ impl CompareBy {
 /// How a [`BreakRuleDto`] compares what it reads (on the left) with what it's compared to (on the
 /// right).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
+#[derive(serde::Deserialize)]
 pub enum BreakCondition {
     MoreThan,
     LessThan,

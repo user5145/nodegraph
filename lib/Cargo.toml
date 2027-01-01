@@ -3,7 +3,20 @@ name = "nodegraph"
 version = "0.1.0"
 edition = "2024"
 
+[features]
+# UniFFI derives on the DTOs, for the bindings under ../bindings; off by default. On wasm32 the
+# binding crate also turns on UniFFI's wasm-unstable-single-threaded, without which it doesn't build.
+uniffi = ["dep:uniffi"]
+
 [dependencies]
+# definitions from JSON, as the editor exports them; serde_with reads the Wasm bytes from base64
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.158"
+serde_with = { version = "3.25.0", default-features = false, features = ["base64"] }
+
+# bindings (the uniffi feature); pinned exactly to the UniFFI version the bindings' generator reads
+uniffi = { version = "=0.31.2", optional = true }
+
 # wasm
 wasmi = "2.0.6"
 

@@ -1,9 +1,10 @@
 use std::collections::HashMap;
 use std::rc::Rc;
 
+use base64::prelude::{BASE64_STANDARD, Engine as _};
 use nodegraph::{
     AlgorithmDto, AlgorithmFacade, AlgorithmFacadeImpl, AlgorithmNodeDto, AlgorithmParamsDto, AxisDto, AxisId, BreakCondition, HostDynamicInput,
-    BreakRuleDto, CandidateDto, CandidatesDto, CompareBy, InputId, InputValueDto, Interpolation, NodeKindDto, OutOfRangePolicy,
+    BreakRuleDto, CandidateDto, CandidatesDto, CompareBy, InputId, InputValueDto, Interpolation, JsonDto, JsonError, NodeKindDto, OutOfRangePolicy,
     OutputDto, PointDto, PointValue, RunOutcome, Step, ValidationStatus,
 };
 
@@ -672,4 +673,101 @@ fn given_a_mocked_host_when_a_host_block_runs_or_is_validated_then_its_mock_wasm
     // then
     assert_eq!(value_of(&outcome, "lambda"), Some(42.0));
     assert_eq!(status, ValidationStatus::OK {});
+}
+
+/// The JSON of `sum`, a Sum adding the run variables `a` and `b`, and `double`, a host block reading
+/// it whose mock is `mock_wasm` in base64.
+fn sum_and_host_block_json(mock_wasm: &str) -> JsonDto {
+    JsonDto::new(format!(
+        r#"{{
+  "nodes": [
+    {{ "name": "sum", "type": {{ "kind": "Sum", "unitLabel": "" }}, "input": ["a", "b"],
+      "uiPosX": 0, "uiPosY": 0, "minWidth": 0, "minHeight": 0 }},
+    {{ "name": "double", "type": {{ "kind": "HostDynamicBlock", "expectedInputs": [], "mockWasm": "{mock_wasm}", "mockWasmHash": "" }},
+      "input": ["sum"], "uiPosX": 0, "uiPosY": 0, "minWidth": 0, "minHeight": 0 }}
+  ]
+}}"#
+    ))
+}
+
+/// Doubles the value it gets as `sum`.
+fn double_the_sum() -> HostDynamicInput {
+    Rc::new(|values: HashMap<InputId, InputValueDto>| -> Result<InputValueDto, String> {
+        match values.get(&id("sum")) {
+            Some(InputValueDto::NumberValue(sum)) => Ok(InputValueDto::NumberValue(sum * 2.0)),
+            None => Err("no sum".to_string()),
+        }
+    })
+}
+
+fn unreadable_reason(status: Result<ValidationStatus, JsonError>) -> String {
+    match status {
+        Err(JsonError::Unreadable { reason }) => reason,
+        Ok(status) => panic!("the JSON was read: {status:?}"),
+    }
+}
+
+#[test]
+fn given_the_json_of_a_sum_and_a_host_block_when_run_then_the_lambda_gets_the_sum() {
+    // given
+    let json = sum_and_host_block_json("");
+    let mut with_lambda = params(&[("a", 2.0), ("b", 3.0)]);
+    with_lambda.host_dynamic_inputs.insert(id("double"), double_the_sum());
+
+    // when
+    let outcome = AlgorithmFacadeImpl::new(MAX_LOOP_RUNS).run_json(json, &with_lambda, false).expect("the JSON reads");
+
+    // then
+    assert_eq!(value_of(&outcome, "double"), Some(10.0));
+}
+
+#[test]
+fn given_the_json_of_a_host_block_with_a_base64_mock_when_validated_then_it_is_ok() {
+    // given
+    let json = sum_and_host_block_json(&BASE64_STANDARD.encode(DOUBLE_WASM));
+
+    // when
+    let status = AlgorithmFacadeImpl::new(MAX_LOOP_RUNS).validate_json(json);
+
+    // then
+    assert_eq!(status, Ok(ValidationStatus::OK {}));
+}
+
+#[test]
+fn given_json_missing_a_field_when_validated_then_the_error_names_the_field() {
+    // given
+    let json = JsonDto::new(sum_and_host_block_json("").replacen(r#""uiPosX": 0, "#, "", 1));
+
+    // when
+    let status = AlgorithmFacadeImpl::new(MAX_LOOP_RUNS).validate_json(json);
+
+    // then
+    let reason = unreadable_reason(status);
+    assert!(reason.contains("missing field `uiPosX`"), "{reason}");
+}
+
+#[test]
+fn given_text_that_isnt_json_when_validated_then_it_is_unreadable() {
+    // given
+    let json = JsonDto::new("not a definition");
+
+    // when
+    let status = AlgorithmFacadeImpl::new(MAX_LOOP_RUNS).validate_json(json);
+
+    // then
+    assert!(unreadable_reason(status).starts_with("the definition isn't JSON of the library's format"));
+}
+
+#[test]
+fn given_json_quoting_a_control_character_when_validated_then_the_error_replaces_it() {
+    // given: a kind nobody knows, whose name carries a BEL (written \u0007 in the JSON)
+    let json = JsonDto::new(sum_and_host_block_json("").replacen(r#""kind": "Sum""#, r#""kind": "Sum\u0007""#, 1));
+
+    // when
+    let status = AlgorithmFacadeImpl::new(MAX_LOOP_RUNS).validate_json(json);
+
+    // then
+    let reason = unreadable_reason(status);
+    assert!(reason.contains("unknown variant"), "{reason}");
+    assert!(!reason.contains('\u{7}'));
 }

@@ -1,0 +1,21 @@
+[package]
+name = "nodegraph-jvm"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+# cdylib is the native library the generated Kotlin loads through JNA; lib lets `cargo test` link it.
+crate-type = ["lib", "cdylib"]
+
+[dependencies]
+nodegraph = { path = "../../lib", features = ["uniffi"] }
+
+# pinned exactly: the library's UniFFI version, which the generator must match
+uniffi = "=0.31.2"
+
+# error messages
+thiserror = "2.0.27"
+
+# sane macros
+derive_more = { version = "2.1.1", features = ["deref"] }

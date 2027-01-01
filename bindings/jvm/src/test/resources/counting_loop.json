@@ -1,0 +1,25 @@
+{
+  "nodes": [
+    {
+      "name": "count",
+      "type": {
+        "kind": "RepeatLoop",
+        "variables": { "i": { "kind": "NumberValue", "value": 0 } },
+        "breakWhen": [{ "condition": "AtLeast", "inputId": "count.i", "comparedTo": "limit" }],
+        "nodes": [
+          { "name": "one", "type": { "kind": "Constant", "value": 1, "unitLabel": "" }, "input": [], "uiPosX": 0, "uiPosY": 0, "minWidth": 0, "minHeight": 0 },
+          { "name": "limit", "type": { "kind": "Constant", "value": 3, "unitLabel": "" }, "input": [], "uiPosX": 0, "uiPosY": 0, "minWidth": 0, "minHeight": 0 },
+          { "name": "next", "type": { "kind": "Sum", "unitLabel": "" }, "input": ["count.i", "one"], "uiPosX": 0, "uiPosY": 0, "minWidth": 0, "minHeight": 0 },
+          { "name": "step", "type": { "kind": "ChangeVariable", "variables": { "count.i": "next" } }, "input": ["next"], "uiPosX": 0, "uiPosY": 0, "minWidth": 0, "minHeight": 0 }
+        ],
+        "outputs": [{ "name": "total", "from": "step" }]
+      },
+      "input": [],
+      "uiPosX": 0,
+      "uiPosY": 0,
+      "minWidth": 0,
+      "minHeight": 0
+    },
+    { "name": "result", "type": { "kind": "Sum", "unitLabel": "" }, "input": ["count.total"], "uiPosX": 0, "uiPosY": 0, "minWidth": 0, "minHeight": 0 }
+  ]
+}

@@ -1,0 +1,82 @@
+package nodegraph;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+
+import org.junit.jupiter.api.Test;
+import uniffi.nodegraph.InputValueDto;
+import uniffi.nodegraph.IterationRun;
+import uniffi.nodegraph.JsonException;
+import uniffi.nodegraph.RunOutcome;
+import uniffi.nodegraph.Step;
+import uniffi.nodegraph_jvm.AlgorithmFacade;
+import uniffi.nodegraph_jvm.HostLambda;
+
+/** The same bindings from plain Java: every type and call a Java host needs must be reachable. */
+class JavaCallerTest {
+    private static final long MAX_LOOP_RUNS = 100;
+
+    private static String resource(String name) throws IOException {
+        try (InputStream json = Objects.requireNonNull(JavaCallerTest.class.getResourceAsStream("/" + name), name)) {
+            return new String(json.readAllBytes(), StandardCharsets.UTF_8);
+        }
+    }
+
+    @Test
+    void givenTheJsonOfASumAndAHostBlock_whenRunWithAJavaLambda_thenTheLambdaGetsTheSum() throws Exception {
+        // given
+        String json = resource("sum_and_host_block.json");
+        HostLambda doubleTheSum = inputs -> new InputValueDto.NumberValue(((InputValueDto.NumberValue) inputs.get("sum")).getV1() * 2);
+        Map<String, InputValueDto> variables = Map.of("a", new InputValueDto.NumberValue(2), "b", new InputValueDto.NumberValue(3));
+
+        // when
+        RunOutcome outcome;
+        try (AlgorithmFacade facade = new AlgorithmFacade(MAX_LOOP_RUNS)) {
+            outcome = facade.runJson(json, variables, Map.of("double", doubleTheSum), false);
+        }
+
+        // then
+        RunOutcome.Completed completed = (RunOutcome.Completed) outcome;
+        assertEquals(10.0, ((InputValueDto.NumberValue) completed.getValues().get("double")).getV1());
+    }
+
+    @Test
+    void givenARepeatLoop_whenRunFromJava_thenItsRunNumbersAreLongs() throws Exception {
+        // given
+        String json = resource("counting_loop.json");
+
+        // when
+        RunOutcome outcome;
+        try (AlgorithmFacade facade = new AlgorithmFacade(MAX_LOOP_RUNS)) {
+            outcome = facade.runJson(json, Map.of(), Map.of(), false);
+        }
+
+        // then
+        Step.Repeat repeat = (Step.Repeat) ((RunOutcome.Completed) outcome).getSteps().getFirst();
+        List<Long> numbers = repeat.getRuns().stream().map(IterationRun::getNumber).toList();
+        assertEquals(List.of(1L, 2L, 3L), numbers);
+    }
+
+    @Test
+    void givenTextThatIsntJson_whenValidatedFromJava_thenItThrowsACheckedJsonException() {
+        // given
+        String json = "not a definition";
+
+        // when
+        JsonException error;
+        try (AlgorithmFacade facade = new AlgorithmFacade(MAX_LOOP_RUNS)) {
+            error = assertThrows(JsonException.class, () -> facade.validateJson(json));
+        }
+
+        // then
+        assertTrue(error.getMessage().startsWith("the definition isn't JSON of the library's format"), error.getMessage());
+    }
+}
