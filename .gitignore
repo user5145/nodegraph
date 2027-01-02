@@ -1,0 +1,14 @@
+# Secrets never belong in this public repo: environment files, private keys, key stores.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# rust-analyzer's check output when an IDE opens the repository root
+/target/
+
+# macOS folder metadata
+.DS_Store
