@@ -129,11 +129,21 @@ const DivideKind = z.object({
 
 /**
  * A lambda: the host's lambda of the block's name works out its value, from the block's inputs and
- * the variables it sees. `mockWasm` (base64) runs in its place where the host can't; empty for now.
+ * the variables it sees. Where the host can't, as in this editor, its mock runs in its place:
+ * `mockWasm` (base64), built from the AssemblyScript `mockSource`, whose SHA-256 at that build is
+ * `mockSourceSha256` (64 lowercase hex digits, empty before any build). Files from before mock code
+ * read as having none.
+ * zod docs: https://zod.dev/api#prefaults "If the input is `undefined`, the default value is eagerly
+ * returned."
  */
 export const HostDynamicBlockKind = z.object({
   expectedInputs: z.array(BlockId),
   mockWasm: z.string(),
+  mockSource: z.string().default(''),
+  mockSourceSha256: z
+    .string()
+    .regex(/^(?:[0-9a-f]{64})?$/)
+    .default(''),
   kind: z.literal('HostDynamicBlock'),
 })
 export type HostDynamicBlockKind = z.infer<typeof HostDynamicBlockKind>

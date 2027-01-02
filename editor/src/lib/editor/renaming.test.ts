@@ -52,6 +52,8 @@ describe('renaming a block', () => {
       kind: 'HostDynamicBlock',
       expectedInputs: [],
       mockWasm: '',
+      mockSource: '',
+      mockSourceSha256: '',
     })
     const carry = named(savings.nodes, 'carry')
     expect(ids(carry)).toEqual([

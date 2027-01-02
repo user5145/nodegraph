@@ -11,7 +11,8 @@
     },
     {
       "name": "double",
-      "type": { "kind": "HostDynamicBlock", "expectedInputs": [], "mockWasm": "AGFzbQEAAAABBgFgAXwBfAMCAQAHDQEJY2FsY3VsYXRlAAAKEAEOACAARAAAAAAAAABAogs=" },
+      "type": { "kind": "HostDynamicBlock", "expectedInputs": [], "mockWasm": "AGFzbQEAAAABEwNgBH9/f38Bf2ACf38Bf2ABfwADBAMAAQIFAwEAAQYHAX8BQcAACwc7BAZtZW1vcnkCAAxjYWJpX3JlYWxsb2MAAAljYWxjdWxhdGUAARNjYWJpX3Bvc3RfY2FsY3VsYXRlAAIKdQMdAQF/IwAgAkEBa2pBACACa3EhBCAEIANqJAAgBAtNAgF/AXwCQANAIAIgAU8NASADIAAgAkEYbGorAxCgIQMgAkEBaiECDAALC0EAQQA6AABBCEEAOgAAQRAgA0QAAAAAAAAAQKI5AwBBAAsHAEHAACQACwBtBG5hbWUCRgMABQADb2xkAQhvbGRfc2l6ZQIFYWxpZ24DBHNpemUEAmF0AQQABmlucHV0cwEFY291bnQCAWkDA3N1bQIBAAZyZXN1bHQDFQEBAgAEZG9uZQEKZWFjaF9pbnB1dAcHAQAEbmV4dA==",
+        "mockSource": "", "mockSourceSha256": "" },
       "input": ["sum"],
       "uiPosX": 0,
       "uiPosY": 0,

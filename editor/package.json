@@ -16,7 +16,8 @@
     "tauri:build": "tauri build",
     "lint": "biome check . && node scripts/check-html-elements.js",
     "lint:fix": "biome check --write .",
-    "lint:html": "node scripts/check-html-elements.js"
+    "lint:html": "node scripts/check-html-elements.js",
+    "lambda:build": "node scripts/build-lambda-artifacts.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.5.2",
@@ -39,11 +40,13 @@
   },
   "dependencies": {
     "@internationalized/date": "^3.12.3",
+    "assemblyscript": "0.28.21",
     "bits-ui": "2.24.5",
     "d3-drag": "3.0.1",
     "d3-selection": "3.0.1",
     "d3-zoom": "3.0.1",
     "ky": "^2.0.2",
+    "monaco-editor": "0.58.0",
     "zod": "4.6.7"
   }
 }

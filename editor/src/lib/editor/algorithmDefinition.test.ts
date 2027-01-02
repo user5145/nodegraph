@@ -178,18 +178,78 @@ describe('the definition format', () => {
     expect(imported(fileOf(old))).toBe(false)
   })
 
-  it('given a lambda, when exported, then it is a host block with no mock Wasm yet', () => {
+  it("given a lambda, when exported, then it is a host block with its mock Wasm, code and the code's SHA-256, in that order", () => {
     const exported = JSON.parse(writeJson(savingsDefinition(), AlgorithmDefinition))
 
     const lambda = exported.nodes[0].type.nodes.find(
       (node: { name: string }) => node.name === 'interest',
     )
 
-    expect(lambda.type).toEqual({
+    expect(Object.keys(lambda.type)).toEqual([
+      'expectedInputs',
+      'mockWasm',
+      'mockSource',
+      'mockSourceSha256',
+      'kind',
+    ])
+  })
+
+  it('given a lambda from before mock code, when imported, then it reads as having none', () => {
+    const file = JSON.stringify({
+      name: 'old',
+      nodes: [
+        {
+          name: 'interest',
+          type: {
+            expectedInputs: [],
+            mockWasm: '',
+            kind: 'HostDynamicBlock',
+          },
+          input: [],
+          uiPosX: 0,
+          uiPosY: 0,
+          minWidth: 0,
+          minHeight: 0,
+        },
+      ],
+    })
+
+    const read = readJson(file, AlgorithmDefinition)
+
+    expect(read.ok && read.value.nodes[0].type).toEqual({
       expectedInputs: [],
       mockWasm: '',
+      mockSource: '',
+      mockSourceSha256: '',
       kind: 'HostDynamicBlock',
     })
+  })
+
+  it('given a lambda whose code SHA-256 is not 64 hex digits, when imported, then the file is refused', () => {
+    const file = JSON.stringify({
+      name: 'bad',
+      nodes: [
+        {
+          name: 'interest',
+          type: {
+            expectedInputs: [],
+            mockWasm: '',
+            mockSource: '',
+            mockSourceSha256: 'not a hash',
+            kind: 'HostDynamicBlock',
+          },
+          input: [],
+          uiPosX: 0,
+          uiPosY: 0,
+          minWidth: 0,
+          minHeight: 0,
+        },
+      ],
+    })
+
+    const read = readJson(file, AlgorithmDefinition)
+
+    expect(read.ok).toBe(false)
   })
 
   it('given a file with or without its export time, when imported and exported again, then the time is kept as it was', () => {

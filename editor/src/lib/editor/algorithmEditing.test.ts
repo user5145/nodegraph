@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { DEFAULT_LAMBDA_BUILD } from '$lib/lambda/defaultLambdaBuild'
+import { mockStatusOf } from '$lib/lambda/mockStatusOf'
+import defaultLambdaSource from '../../../lambda/assemblyscript/lambda.ts?raw'
 import { lambda } from './__fixtures__/savingsDefinition'
 import { algorithmNameProblem } from './algorithmNameProblem'
 import { blockNameProblem } from './blockNameProblem'
@@ -29,6 +32,17 @@ describe('new blocks', () => {
     expect(
       block.type.kind === 'Axes' && block.type.axes.find((axis) => axis.nameId === 'y')?.inputId,
     ).toBeNull()
+  })
+
+  it('given a lambda, when created, then its mock is the default code, already built', async () => {
+    const block = newBlock('HostDynamicBlock', 'interest', 0, 0)
+
+    expect(block.type.kind === 'HostDynamicBlock' && block.type).toMatchObject({
+      mockSource: defaultLambdaSource,
+      mockSourceSha256: DEFAULT_LAMBDA_BUILD.sourceSha256,
+      mockWasm: DEFAULT_LAMBDA_BUILD.wasm,
+    })
+    expect(block.type.kind === 'HostDynamicBlock' && (await mockStatusOf(block.type))).toBe('built')
   })
 
   it('given a name in use, reserved or malformed, when checked, then it is refused; otherwise it passes', () => {

@@ -29,4 +29,10 @@ export default defineConfig({
     port: 5173,
     strictPort: true,
   },
+  // The lambda compile worker loads the compiler on demand, a split chunk, which the default
+  // 'iife' format can't split off. vite docs (node_modules/vite/dist/node/index.d.ts, worker.format):
+  // "Output format for worker bundle" "@default 'iife'"
+  worker: {
+    format: 'es',
+  },
 })

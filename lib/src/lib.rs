@@ -4,6 +4,8 @@ uniffi::setup_scaffolding!();
 mod api;
 mod vo;
 mod domain;
+mod lambda_input;
+mod printable_text;
 mod wasm_service;
 
 pub use api::*;

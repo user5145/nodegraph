@@ -27,8 +27,11 @@ import uniffi.nodegraph_jvm.HostLambda;
 class JavaCallerTest {
     private static final long MAX_LOOP_RUNS = 100;
 
-    /** The mock Wasm of the host block in sum_and_host_block.json, as that JSON carries it. */
-    private static final String MOCK_WASM_BASE64 = "AGFzbQEAAAABBgFgAXwBfAMCAQAHDQEJY2FsY3VsYXRlAAAKEAEOACAARAAAAAAAAABAogs=";
+    /**
+     * The mock Wasm of the host block in sum_and_host_block.json, as that JSON carries it:
+     * lib/tests/fixtures/double_the_sum.wat compiled, doubling the sum of every value it gets.
+     */
+    private static final String MOCK_WASM_BASE64 = "AGFzbQEAAAABEwNgBH9/f38Bf2ACf38Bf2ABfwADBAMAAQIFAwEAAQYHAX8BQcAACwc7BAZtZW1vcnkCAAxjYWJpX3JlYWxsb2MAAAljYWxjdWxhdGUAARNjYWJpX3Bvc3RfY2FsY3VsYXRlAAIKdQMdAQF/IwAgAkEBa2pBACACa3EhBCAEIANqJAAgBAtNAgF/AXwCQANAIAIgAU8NASADIAAgAkEYbGorAxCgIQMgAkEBaiECDAALC0EAQQA6AABBCEEAOgAAQRAgA0QAAAAAAAAAQKI5AwBBAAsHAEHAACQACwBtBG5hbWUCRgMABQADb2xkAQhvbGRfc2l6ZQIFYWxpZ24DBHNpemUEAmF0AQQABmlucHV0cwEFY291bnQCAWkDA3N1bQIBAAZyZXN1bHQDFQEBAgAEZG9uZQEKZWFjaF9pbnB1dAcHAQAEbmV4dA==";
 
     private static String resource(String name) throws IOException {
         try (InputStream json = Objects.requireNonNull(JavaCallerTest.class.getResourceAsStream("/" + name), name)) {
@@ -99,8 +102,8 @@ class JavaCallerTest {
             outcome = facade.runJson(json, variables, Map.of(), Map.of("double", hash), HashStrategy.CRASH, true);
         }
 
-        // then: the mock doubles the sum
+        // then: the mock gets the variables too, like a host lambda: (a + b + sum) × 2
         RunOutcome.Completed completed = (RunOutcome.Completed) outcome;
-        assertEquals(10.0, ((InputValueDto.NumberValue) completed.getValues().get("double")).getV1());
+        assertEquals(20.0, ((InputValueDto.NumberValue) completed.getValues().get("double")).getV1());
     }
 }

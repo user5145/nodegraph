@@ -6,6 +6,8 @@ export const lambda = (name: string, inputs: string[], x = 0, y = 0): AlgorithmB
     kind: 'HostDynamicBlock',
     expectedInputs: [],
     mockWasm: '',
+    mockSource: '',
+    mockSourceSha256: '',
   },
   input: inputs,
   uiPosX: x,

@@ -1,0 +1,8 @@
+{
+  // These files are AssemblyScript, not TypeScript: this lets IDEs check them against
+  // AssemblyScript's types (f64, usize, load, store...). svelte-check never sees them: it reads src/.
+  "extends": "assemblyscript/std/assembly.json",
+  "include": [
+    "./**/*.ts"
+  ]
+}

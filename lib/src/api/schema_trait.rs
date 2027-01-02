@@ -92,6 +92,11 @@ pub enum NodeKindDto {
         /// mock function to test in the web editor
         #[serde(with = "serde_with::As::<serde_with::base64::Base64>")]
         mock_wasm: Vec<u8>,
+        /// The source `mock_wasm` was built from, for the editor; the library never reads it.
+        mock_source: String,
+        /// The SHA-256 of `mock_source` when `mock_wasm` was built, as 64 lowercase hex digits, so
+        /// the editor can tell a source changed since; the library never reads it.
+        mock_source_sha256: String,
     },
 
     /// Runs `nodes` once per candidate and keeps the candidate with the best `best_output`. Every

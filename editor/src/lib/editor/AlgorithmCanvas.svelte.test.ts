@@ -226,7 +226,7 @@ describe('block card', () => {
     )
   })
 
-  it('given a lambda, when shown, then its bottom line offers Delete only: a lambda has no settings', () => {
+  it('given a lambda, when shown, then its bottom line offers Settings, for its mock code, and Delete', () => {
     const card = render(BlockCard, cardProps(lambda('inflation', [])))
 
     expect(
@@ -234,6 +234,7 @@ describe('block card', () => {
         ...card.querySelectorAll('.footer .ui-btn'),
       ].map((button) => button.textContent?.trim()),
     ).toEqual([
+      'Settings',
       'Delete',
     ])
   })

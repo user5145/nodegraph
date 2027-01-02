@@ -1,4 +1,6 @@
 import type { AlgorithmBlock } from '$lib/editor/algorithmDefinition'
+import { DEFAULT_LAMBDA_BUILD } from '$lib/lambda/defaultLambdaBuild'
+import defaultLambdaSource from '../../../lambda/assemblyscript/lambda.ts?raw'
 
 export type NewBlockKind =
   | 'Threshold'
@@ -57,11 +59,14 @@ function kindOf(kind: NewBlockKind): AlgorithmBlock['type'] {
         unitLabel: '',
       }
     case 'HostDynamicBlock':
-      // The host must pass a lambda under the block's name. No mock Wasm yet.
+      // The host must pass a lambda under the block's name; until then the default mock, already
+      // built, stands in for it.
       return {
         kind: 'HostDynamicBlock',
         expectedInputs: [],
-        mockWasm: '',
+        mockWasm: DEFAULT_LAMBDA_BUILD.wasm,
+        mockSource: defaultLambdaSource,
+        mockSourceSha256: DEFAULT_LAMBDA_BUILD.sourceSha256,
       }
     case 'RepeatLoop':
       return {

@@ -1,0 +1,20 @@
+{
+  // Build scripts Node runs as TypeScript directly (its type stripping): Node's types, .ts imports.
+  // Bundler resolution, as the src/ modules they import are written for; Node only ever loads their
+  // values, since it strips type-only imports.
+  "compilerOptions": {
+    "target": "esnext",
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "types": [
+      "node"
+    ],
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    "strict": true,
+    "skipLibCheck": true
+  },
+  "include": [
+    "./*.ts"
+  ]
+}
