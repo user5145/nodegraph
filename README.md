@@ -363,7 +363,9 @@ public class FromJson {
 
             // The lambda of the host block `double`: it gets the block's inputs and the variables, by name.
             HostLambda doubleLambda = inputs -> {
-                if (!(inputs.get("sum") instanceof InputValueDto.NumberValue sum)) throw new IllegalStateException("no sum");
+                if (!(inputs.get("sum") instanceof InputValueDto.NumberValue sum)) 
+                    throw new IllegalStateException("no sum");
+                
                 return new InputValueDto.NumberValue(sum.getV1() * 2);
             };
 
