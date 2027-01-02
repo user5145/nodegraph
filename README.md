@@ -5,6 +5,38 @@ Rust dataflow library compiled to WebAssembly (Wasm), with JVM bindings and a vi
 
 The editor is available at **https://user5145.github.io/nodegraph/**. It runs in your browser, with nothing to install.
 
+## Writing a block's code
+
+A Lambda block's mock, which stands in for the host's lambda in the editor, and a Code block's own code are AssemblyScript, which the editor builds into Wasm when you press Save. The code exports one function, `calculate`. It gets the block's inputs and the variables it sees in one map, by id (an input wins over a variable of the same name), and returns a `Result`: a value, or why there's none. Numbers are the only kind of value so far.
+
+### An example
+
+The code of a block named `double` reading `sum`, which adds the variables `a` and `b`:
+
+```ts
+import { InputId, InputValue, Result } from './nodegraph'
+
+// Fails, with a reason, when it can't work a value out.
+export function calculate(inputs: Map<InputId, InputValue>): Result {
+  if (!inputs.has('sum')) return Result.error('no sum')
+  const sum = inputs.get('sum').asNumber()
+  if (sum < 0) return Result.error(`sum is negative: ${sum}`)
+  return Result.ok(InputValue.number(sum * 2))
+}
+```
+
+With `a = 2` and `b = 3` it returns a value: the card shows `10` in its bottom-right corner. In a loop it shows the last value, and hovering it lists them all.
+
+With `a = -5` and `b = 3` it fails with its reason: the run stops at this block, its card turns red, its corner says `error`, hovering it shows the reason, and Run says `Stopped: double: its lambda failed: sum is negative: -2.0`.
+
+### What else ends a run
+
+| In the code | What happens |
+| --- | --- |
+| `inputs.get('total')` when there's no `total` | It crashes, and Run says ``Stopped: double: its Wasm failed: wasm `unreachable` instruction executed``. Check with `inputs.has('total')` first. |
+| `InputValue.number(0 / 0)`, or any NaN or infinity | The library refuses it, and Run says `Stopped: double: its Wasm returned NaN, which isn't a number`. |
+| `Math.random()`, or anything else needing the outside world | It doesn't build: Save lists `it needs env.seed from outside, which a lambda can't have: remove what calls out`. |
+
 ## Examples
 
 Every example runs the same two blocks:
