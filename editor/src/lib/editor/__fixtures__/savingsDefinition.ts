@@ -6,6 +6,25 @@ export const lambda = (name: string, inputs: string[], x = 0, y = 0): AlgorithmB
     kind: 'HostDynamicBlock',
     expectedInputs: [],
     mockWasm: '',
+    mockSource: '',
+    mockSourceSha256: '',
+  },
+  input: inputs,
+  uiPosX: x,
+  uiPosY: y,
+  minWidth: 0,
+  minHeight: 0,
+})
+
+/** A code block running its own Wasm, with none built yet. */
+export const codeBlock = (name: string, inputs: string[], x = 0, y = 0): AlgorithmBlock => ({
+  name: name,
+  type: {
+    kind: 'WasmDynamicBlock',
+    expectedInputs: [],
+    calculateWasm: '',
+    calculateSource: '',
+    calculateSourceSha256: '',
   },
   input: inputs,
   uiPosX: x,

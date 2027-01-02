@@ -10,6 +10,7 @@ mod multiply_block;
 mod divide_block;
 mod wasm_dynamic_block;
 mod host_dynamic_block;
+mod lambda_inputs;
 mod search_loop;
 mod repeat_loop;
 mod change_variable;

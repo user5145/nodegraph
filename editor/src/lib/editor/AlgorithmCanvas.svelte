@@ -20,6 +20,7 @@ import { PIPE_DROP, pipeTarget } from './pipeTarget'
 import type { ProblemPlace } from './problemPlaces'
 import { renameProblem } from './renameProblem'
 import type { RenameRequest } from './renameRequest'
+import type { BlockResult } from '$lib/run/blockResult'
 import { scopeOf } from './scopeOf'
 import StopRuleRow from './StopRuleRow.svelte'
 import { type Wire, wiresOf } from './wiresOf'
@@ -47,6 +48,10 @@ type Props = {
   keptInputs: string[]
   /** Renames a block, or a loop's variable or output; the definition's owner rewires their readers. */
   onrename: (request: RenameRequest) => void
+  /** What each block returned in the last run, by block key; none before any run. */
+  results?: ReadonlyMap<string, readonly BlockResult[]>
+  /** The last run was of the definition or mock values as they were before a change since. */
+  resultsStale?: boolean
 }
 let {
   nodes = $bindable(),
@@ -59,6 +64,8 @@ let {
   highlighted,
   keptInputs,
   onrename,
+  results = new Map(),
+  resultsStale = false,
 }: Props = $props()
 
 let canvas: HTMLDivElement
@@ -239,10 +246,12 @@ function remove(index: number) {
 
 <div
   class="canvas"
+  class:inner={loop !== undefined}
   bind:this={canvas}
   data-pan-surface
   style:width="{box.width}px"
   style:height="{box.height}px"
+  style:--dots="{CARD.dots}px"
 >
   <svg class="wires" width={box.width} height={box.height} aria-hidden="true">
     {#each wires as wire (`${wire.from}#${wire.output}>${wire.to}#${wire.row}`)}
@@ -352,6 +361,8 @@ function remove(index: number) {
       {ports}
       {onrename}
       ondelete={() => remove(index)}
+      {results}
+      {resultsStale}
     />
     {/if}
   {/each}
@@ -360,8 +371,11 @@ function remove(index: number) {
 <style>
   .canvas {
     position: relative;
+  }
+  /* A loop's inside shows its dots within the card; the top level's fill the viewport around it. */
+  .canvas.inner {
     background-image: radial-gradient(var(--border) 1px, transparent 1px);
-    background-size: 20px 20px;
+    background-size: var(--dots) var(--dots);
   }
   .wires {
     position: absolute;

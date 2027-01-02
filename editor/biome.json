@@ -63,6 +63,14 @@
     },
     {
       "includes": [
+        "**/lambda/assemblyscript/**"
+      ],
+      "linter": {
+        "enabled": false
+      }
+    },
+    {
+      "includes": [
         "**/*.svelte"
       ],
       "formatter": {

@@ -1,0 +1,24 @@
+package nodegraph:lambda@0.1.0;
+
+/// What every Wasm lambda implements: Wasm blocks, and the mocks standing in for host blocks. The
+/// library runs core modules, not components: it follows this world's canonical ABI itself, with
+/// UTF-8 strings, and grants no imports.
+world lambda {
+  /// A block's name, or `<loop>.<name>` for a loop's value.
+  type input-id = string;
+
+  /// A value passed between blocks: numbers only for now; a new kind of value is a new case.
+  variant input-value {
+    number-value(f64),
+  }
+
+  /// One value the lambda gets: an input of its block, or a variable the block sees.
+  record input {
+    id: input-id,
+    value: input-value,
+  }
+
+  /// Works out the block's value from its inputs and the variables it sees, by id (an input wins
+  /// over a variable of the same name), all worked out before the call.
+  export calculate: func(inputs: list<input>) -> result<input-value, string>;
+}

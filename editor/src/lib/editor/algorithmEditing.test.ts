@@ -1,4 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { holdsCode, wasmCodeOf } from '$lib/lambda/blockWasmCode'
+import { codeStatusOf } from '$lib/lambda/codeStatusOf'
+import { DEFAULT_LAMBDA_BUILD } from '$lib/lambda/defaultLambdaBuild'
+import defaultLambdaSource from '../../../lambda/assemblyscript/lambda.ts?raw'
 import { lambda } from './__fixtures__/savingsDefinition'
 import { algorithmNameProblem } from './algorithmNameProblem'
 import { blockNameProblem } from './blockNameProblem'
@@ -29,6 +33,22 @@ describe('new blocks', () => {
     expect(
       block.type.kind === 'Axes' && block.type.axes.find((axis) => axis.nameId === 'y')?.inputId,
     ).toBeNull()
+  })
+
+  it.each([
+    'HostDynamicBlock',
+    'WasmDynamicBlock',
+  ] as const)('given a %s, when created, then its code is the default, already built', async (kind) => {
+    const block = newBlock(kind, 'interest', 0, 0)
+    if (!holdsCode(block.type)) throw new Error('no code')
+    const code = wasmCodeOf(block.type)
+
+    expect(code).toEqual({
+      source: defaultLambdaSource,
+      sourceSha256: DEFAULT_LAMBDA_BUILD.sourceSha256,
+      wasm: DEFAULT_LAMBDA_BUILD.wasm,
+    })
+    expect(await codeStatusOf(code)).toBe('built')
   })
 
   it('given a name in use, reserved or malformed, when checked, then it is refused; otherwise it passes', () => {

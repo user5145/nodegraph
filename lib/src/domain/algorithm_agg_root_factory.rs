@@ -74,9 +74,12 @@ impl AlgorithmAggRootFactory {
             let Some(dto) = by_name.get(&name) else { continue };
             let reads = self.upstream_of(dto);
             let upstream: Vec<&AlgorithmNode> = reads.iter().filter_map(|id| built.get(&id.node_name())).collect();
-            // A variable change copies all the variables and a host block hands them all to its
-            // lambda, so both read them even when they read none by name.
-            let reads_variable = matches!(dto.kind, NodeKindDto::ChangeVariable { .. } | NodeKindDto::HostDynamicBlock { .. })
+            // A variable change copies all the variables, and host and Wasm blocks hand them all to
+            // their lambda, so they read them even when they read none by name.
+            let reads_variable = matches!(
+                dto.kind,
+                NodeKindDto::ChangeVariable { .. } | NodeKindDto::HostDynamicBlock { .. } | NodeKindDto::WasmDynamicBlock { .. }
+            )
                 || reads.iter().any(|id| !by_name.contains_key(&id.node_name()) && !outer.is_some_and(|outer| outer.provides(id)));
             let variables_version = self.variables_version(name.as_str(), &upstream, reads_variable, start)?;
             let node = self.node_of(dto, reads, variables_version, &by_name, outer, host, hashes)?;

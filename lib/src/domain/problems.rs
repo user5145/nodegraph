@@ -1,5 +1,6 @@
 use derive_more::Deref;
 
+use crate::printable_text::PrintableText;
 use crate::vo::ValidationStatus;
 
 /// What's wrong with a definition, as hosts and the editor get it. Messages quote names from the
@@ -17,17 +18,7 @@ impl Problems {
         let mut shown: Vec<String> = problems
             .into_iter()
             .take(Self::MAX_PROBLEMS)
-            .map(|problem| {
-                let printable: String = problem
-                    .chars()
-                    .map(|c| if c.is_control() || c == '\u{2028}' || c == '\u{2029}' { '?' } else { c })
-                    .collect();
-                if printable.chars().count() <= Self::MAX_LENGTH {
-                    printable
-                } else {
-                    printable.chars().take(Self::MAX_LENGTH - 1).chain(['…']).collect()
-                }
-            })
+            .map(|problem| PrintableText::new(&problem, Self::MAX_LENGTH).into_string())
             .collect();
         if hidden > 0 {
             shown.push(format!("and {hidden} more problems"));

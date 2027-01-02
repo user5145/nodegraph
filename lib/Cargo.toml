@@ -54,3 +54,10 @@ thiserror = "2.0.27"
 # derive_more docs: https://docs.rs/derive_more/2.1.1 "by default no derives are supported. You have
 # to enable each type of derive as a feature in `Cargo.toml`"
 derive_more = { version = "2.1.1", features = ["full"] }
+# test only, and not in the browser build: the official canonical ABI, to check the lib's against
+# (wit-component makes a fixture lambda a component, wasmtime runs it)
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+wasmtime = { version = "=52.0.1", default-features = false, features = ["runtime", "cranelift", "component-model", "std"] }
+wit-component = "0.264.0"
+wit-parser = "0.264.0"
+wat = "1.264.0"

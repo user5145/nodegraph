@@ -24,6 +24,7 @@ export function blockSummary(
     case 'Divide':
       return `dividend ÷ ${counted(Math.max(node.input.length - 1, 0), 'divisor')}${resultUnit(kind.unitLabel)}`
     case 'HostDynamicBlock':
+    case 'WasmDynamicBlock':
       return counted(node.input.length, 'input')
     case 'Axes':
       return `${kind.interpolation.toLowerCase()} · ${kind.points.length} points`

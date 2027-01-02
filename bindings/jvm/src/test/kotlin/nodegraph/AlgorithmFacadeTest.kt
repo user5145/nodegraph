@@ -17,7 +17,7 @@ import uniffi.nodegraph_jvm.LoopLimitException
 
 private const val MAX_LOOP_RUNS = 100L
 
-/** `sum` adds the run variables `a` and `b`; `double` is a host block reading it, with a doubling mock. */
+/** `sum` adds the run variables `a` and `b`; `double` is a host block reading it, with a mock doubling the sum of every value it gets. */
 private val sumAndHostBlockJson = resource("sum_and_host_block.json")
 
 /** A repeat loop adding one to its variable `i` each run until it reaches 3; `result` reads its total. */

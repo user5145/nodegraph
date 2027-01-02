@@ -3,7 +3,7 @@ import { flushSync, mount, unmount } from 'svelte'
 import { afterEach, describe, expect, it } from 'vitest'
 import InputList from './InputList.svelte'
 
-// The sidebar's inputs: listing, outlining readers, adding and removing.
+// The sidebar's inputs: listing, outlining readers, adding and removing, and host inputs' mock values.
 
 let target: HTMLElement | undefined
 let component: Record<string, unknown> | undefined
@@ -19,6 +19,10 @@ type Calls = {
   highlighted: (string | null)[]
   added: string[]
   removed: string[]
+  mocked: [
+    string,
+    number,
+  ][]
 }
 
 function render(
@@ -27,6 +31,7 @@ function render(
     highlighted: [],
     added: [],
     removed: [],
+    mocked: [],
   },
 ) {
   target = document.createElement('div')
@@ -59,6 +64,14 @@ function render(
       nameProblem: (name: string) => (name === 'rate' ? 'rate is already listed.' : ''),
       onadd: (id: string) => calls.added.push(id),
       onremove: (id: string) => calls.removed.push(id),
+      mocks: {
+        rate: 2.5,
+      },
+      onmock: (id: string, value: number) =>
+        calls.mocked.push([
+          id,
+          value,
+        ]),
     },
   })
   flushSync()
@@ -71,7 +84,9 @@ const entry = (list: HTMLElement, id: string) =>
   ].find((button) => button.querySelector('.id')?.textContent === id) as HTMLButtonElement
 
 function submitNew(list: HTMLElement, name: string) {
-  const input = list.querySelector('input') as HTMLInputElement
+  const input = list.querySelector(
+    'input[aria-label="Name of the new host input"]',
+  ) as HTMLInputElement
   input.value = name
   input.dispatchEvent(
     new Event('input', {
@@ -100,11 +115,51 @@ describe('inputs list', () => {
     expect(entry(list, 'fatPercent').disabled).toBe(true)
   })
 
+  it('given host inputs, one with a mock value set, when shown, then each shows its mock, 0 where none is set, and loop variables have none', () => {
+    const list = render()
+
+    const mocks = [
+      ...list.querySelectorAll<HTMLInputElement>('input[aria-label^="Mock value of"]'),
+    ]
+    expect(mocks.map((mock) => `${mock.getAttribute('aria-label')} = ${mock.value}`)).toEqual([
+      'Mock value of rate = 2.5',
+      'Mock value of fatPercent = 0',
+    ])
+  })
+
+  it("given a host input's mock, when a number is typed, then it is handed back for that input", () => {
+    const calls: Calls = {
+      highlighted: [],
+      added: [],
+      removed: [],
+      mocked: [],
+    }
+    const list = render(null, calls)
+    const mock = list.querySelector(
+      'input[aria-label="Mock value of fatPercent"]',
+    ) as HTMLInputElement
+
+    mock.value = '7'
+    mock.dispatchEvent(
+      new Event('change', {
+        bubbles: true,
+      }),
+    )
+
+    expect(calls.mocked).toEqual([
+      [
+        'fatPercent',
+        7,
+      ],
+    ])
+  })
+
   it('given an input, when pressed, then its readers are outlined; pressed again while outlined, they are not', () => {
     const calls: Calls = {
       highlighted: [],
       added: [],
       removed: [],
+      mocked: [],
     }
     const list = render('savings.tax', calls)
 
@@ -123,6 +178,7 @@ describe('inputs list', () => {
       highlighted: [],
       added: [],
       removed: [],
+      mocked: [],
     }
     const list = render(null, calls)
 
@@ -137,6 +193,7 @@ describe('inputs list', () => {
       highlighted: [],
       added: [],
       removed: [],
+      mocked: [],
     }
     const list = render(null, calls)
 
@@ -145,7 +202,10 @@ describe('inputs list', () => {
     expect(calls.added).toEqual([
       'goal',
     ])
-    expect((list.querySelector('input') as HTMLInputElement).value).toBe('')
+    expect(
+      (list.querySelector('input[aria-label="Name of the new host input"]') as HTMLInputElement)
+        .value,
+    ).toBe('')
   })
 
   it('given a host input nothing reads, when its ✕ (in place of its count) is pressed, then it is removed; a loop variable nothing reads has none', () => {
@@ -153,6 +213,7 @@ describe('inputs list', () => {
       highlighted: [],
       added: [],
       removed: [],
+      mocked: [],
     }
     const list = render(null, calls)
 

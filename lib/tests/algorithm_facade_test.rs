@@ -477,34 +477,25 @@ fn given_a_loop_changing_a_run_input_when_it_runs_then_the_change_stays_inside_t
     assert_eq!(value_of(&outcome, "after"), Some(102.0));
 }
 
-const DOUBLE_WASM: [u8; 53] = [
-    0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00, // magic "\0asm", version 1
-    0x01, 0x06, 0x01, 0x60, 0x01, 0x7c, 0x01, 0x7c, // type section: (f64) -> f64
-    0x03, 0x02, 0x01, 0x00, // function section: one function of that type
-    0x07, 0x0d, 0x01, 0x09, b'c', b'a', b'l', b'c', b'u', b'l', b'a', b't', b'e', 0x00, 0x00, // export "calculate"
-    0x0a, 0x10, 0x01, 0x0e, 0x00, // code section: one body, 14 bytes, no locals
-    0x20, 0x00, // local.get 0
-    0x44, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x40, // f64.const 2.0
-    0xa2, // f64.mul
-    0x0b, // end
-];
-
-/// Adds one to its own global and returns it, like a MoonBit top-level counter.
-const COUNTER_WAT: &str = r#"(module
-    (global $count (mut f64) (f64.const 0))
-    (func (export "calculate") (result f64)
-        global.get $count f64.const 1 f64.add global.set $count
-        global.get $count))"#;
+/// Lambdas of the lambda WIT world (wit/lambda.wit), as Wasm text.
+const DOUBLE_THE_SUM: &str = include_str!("fixtures/double_the_sum.wat");
+const COUNTER: &str = include_str!("fixtures/counter.wat");
+const FAIL_WITH_FIRST_ID: &str = include_str!("fixtures/fail_with_first_id.wat");
 
 fn wasm_block(name: &str, wasm: &[u8], input: &[&str]) -> AlgorithmNodeDto {
-    let kind = NodeKindDto::WasmDynamicBlock { expected_inputs: Vec::new(), calculate_wasm: wasm.to_vec() };
+    let kind = NodeKindDto::WasmDynamicBlock {
+        expected_inputs: Vec::new(),
+        calculate_wasm: wasm.to_vec(),
+        calculate_source: String::new(),
+        calculate_source_sha256: String::new(),
+    };
     node(name, kind, input)
 }
 
 #[test]
 fn given_a_doubling_wasm_block_when_it_runs_then_it_returns_twice_its_input() {
     // given
-    let nodes = vec![constant("half", 21.0), wasm_block("double", &DOUBLE_WASM, &["half"])];
+    let nodes = vec![constant("half", 21.0), wasm_block("double", DOUBLE_THE_SUM.as_bytes(), &["half"])];
 
     // when
     let outcome = run(nodes, &[]);
@@ -519,13 +510,13 @@ fn counter_blocks() -> Vec<AlgorithmNodeDto> {
     let kind = NodeKindDto::RepeatLoop {
         variables: HashMap::new(),
         break_when: vec![BreakRuleDto { condition: BreakCondition::AtLeast, input_id: id("tick"), compared_to: id("three") }],
-        nodes: vec![constant("three", 3.0), wasm_block("tick", COUNTER_WAT.as_bytes(), &[])],
+        nodes: vec![constant("three", 3.0), wasm_block("tick", COUNTER.as_bytes(), &[])],
         outputs: vec![output("ticks", "tick")],
     };
     vec![
         node("count", kind, &[]),
         sum("result", &["count.ticks"]),
-        wasm_block("other", COUNTER_WAT.as_bytes(), &[]),
+        wasm_block("other", COUNTER.as_bytes(), &[]),
     ]
 }
 
@@ -559,8 +550,8 @@ fn given_a_wasm_counter_when_the_facade_runs_twice_then_each_run_starts_from_the
 #[test]
 fn given_a_wasm_block_asking_for_imports_when_validated_then_it_is_incorrect() {
     // given
-    let wasm = br#"(module (import "env" "read_file" (func)) (func (export "calculate") (result f64) f64.const 0))"#;
-    let nodes = vec![wasm_block("sneaky", wasm, &[])];
+    let wasm = DOUBLE_THE_SUM.replacen("(module", r#"(module (import "env" "read_file" (func))"#, 1);
+    let nodes = vec![wasm_block("sneaky", wasm.as_bytes(), &[])];
 
     // when
     let status = validate(nodes);
@@ -570,7 +561,17 @@ fn given_a_wasm_block_asking_for_imports_when_validated_then_it_is_incorrect() {
 }
 
 fn host_block(name: &str, input: &[&str]) -> AlgorithmNodeDto {
-    let kind = NodeKindDto::HostDynamicBlock { expected_inputs: Vec::new(), mock_wasm: DOUBLE_WASM.to_vec() };
+    mocked_host_block(name, DOUBLE_THE_SUM, input)
+}
+
+/// A host block whose mock is the lambda `mock_wat`.
+fn mocked_host_block(name: &str, mock_wat: &str, input: &[&str]) -> AlgorithmNodeDto {
+    let kind = NodeKindDto::HostDynamicBlock {
+        expected_inputs: Vec::new(),
+        mock_wasm: mock_wat.as_bytes().to_vec(),
+        mock_source: String::new(),
+        mock_source_sha256: String::new(),
+    };
     node(name, kind, input)
 }
 
@@ -678,6 +679,70 @@ fn given_a_mocked_host_when_a_host_block_runs_or_is_validated_then_its_mock_wasm
     assert_eq!(status, ValidationStatus::OK {});
 }
 
+fn run_mocked(nodes: Vec<AlgorithmNodeDto>, variables: &[(&str, f64)]) -> RunOutcome {
+    AlgorithmFacadeImpl::new(MAX_LOOP_RUNS).run(AlgorithmDto { nodes }, &params(variables), true)
+}
+
+#[test]
+fn given_a_mocked_host_when_its_block_runs_then_the_mock_gets_the_variables_and_its_inputs() {
+    // given: the mock doubles the sum of every value it gets
+    let nodes = vec![constant("half", 21.0), host_block("lambda", &["half"])];
+
+    // when
+    let outcome = run_mocked(nodes, &[("rate", 3.0)]);
+
+    // then: (21 + 3) × 2
+    assert_eq!(value_of(&outcome, "lambda"), Some(48.0));
+}
+
+#[test]
+fn given_an_input_named_like_a_variable_when_the_mock_runs_then_the_input_wins() {
+    // given
+    let nodes = vec![constant("half", 21.0), host_block("lambda", &["half"])];
+
+    // when
+    let outcome = run_mocked(nodes, &[("half", 100.0)]);
+
+    // then: only the input's 21, doubled
+    assert_eq!(value_of(&outcome, "lambda"), Some(42.0));
+}
+
+#[test]
+fn given_a_mock_that_fails_when_it_runs_then_the_run_stops_with_its_reason() {
+    // given: the mock fails with the id of the first value it gets
+    let nodes = vec![constant("half", 21.0), mocked_host_block("lambda", FAIL_WITH_FIRST_ID, &["half"])];
+
+    // when
+    let outcome = run_mocked(nodes, &[]);
+
+    // then
+    assert!(matches!(&outcome, RunOutcome::Stopped { reason, .. } if reason == "lambda: its lambda failed: half"), "{outcome:?}");
+}
+
+#[test]
+fn given_a_wasm_block_when_it_runs_then_it_gets_the_variables_and_its_inputs_like_a_lambda() {
+    // given: its Wasm doubles the sum of every value it gets
+    let nodes = vec![constant("half", 21.0), wasm_block("double", DOUBLE_THE_SUM.as_bytes(), &["half"])];
+
+    // when
+    let outcome = run(nodes, &[("rate", 3.0)]);
+
+    // then: (21 + 3) × 2
+    assert_eq!(value_of(&outcome, "double"), Some(48.0));
+}
+
+#[test]
+fn given_an_input_named_like_a_variable_when_a_wasm_block_runs_then_the_input_wins() {
+    // given
+    let nodes = vec![constant("half", 21.0), wasm_block("double", DOUBLE_THE_SUM.as_bytes(), &["half"])];
+
+    // when
+    let outcome = run(nodes, &[("half", 100.0)]);
+
+    // then: only the input's 21, doubled
+    assert_eq!(value_of(&outcome, "double"), Some(42.0));
+}
+
 /// The JSON of `sum`, a Sum adding the run variables `a` and `b`, and `double`, a host block reading
 /// it whose mock is `mock_wasm` in base64.
 fn sum_and_host_block_json(mock_wasm: &str) -> JsonDto {
@@ -686,7 +751,8 @@ fn sum_and_host_block_json(mock_wasm: &str) -> JsonDto {
   "nodes": [
     {{ "name": "sum", "type": {{ "kind": "Sum", "unitLabel": "" }}, "input": ["a", "b"],
       "uiPosX": 0, "uiPosY": 0, "minWidth": 0, "minHeight": 0 }},
-    {{ "name": "double", "type": {{ "kind": "HostDynamicBlock", "expectedInputs": [], "mockWasm": "{mock_wasm}" }},
+    {{ "name": "double", "type": {{ "kind": "HostDynamicBlock", "expectedInputs": [], "mockWasm": "{mock_wasm}",
+      "mockSource": "", "mockSourceSha256": "" }},
       "input": ["sum"], "uiPosX": 0, "uiPosY": 0, "minWidth": 0, "minHeight": 0 }}
   ]
 }}"#
@@ -727,13 +793,36 @@ fn given_the_json_of_a_sum_and_a_host_block_when_run_then_the_lambda_gets_the_su
 #[test]
 fn given_the_json_of_a_host_block_with_a_base64_mock_when_validated_then_it_is_ok() {
     // given
-    let json = sum_and_host_block_json(&BASE64_STANDARD.encode(DOUBLE_WASM));
+    let json = sum_and_host_block_json(&BASE64_STANDARD.encode(DOUBLE_THE_SUM));
 
     // when
     let status = AlgorithmFacadeImpl::new(MAX_LOOP_RUNS).validate_json(json);
 
     // then
     assert_eq!(status, Ok(ValidationStatus::OK {}));
+}
+
+#[test]
+fn given_the_json_of_a_wasm_block_when_run_then_it_runs_its_own_wasm_with_the_variables() {
+    // given: a Wasm block doubling the sum of every value it gets, as the editor exports it
+    let json = JsonDto::new(format!(
+        r#"{{
+  "nodes": [
+    {{ "name": "half", "type": {{ "kind": "Constant", "value": 21, "unitLabel": "" }}, "input": [],
+      "uiPosX": 0, "uiPosY": 0, "minWidth": 0, "minHeight": 0 }},
+    {{ "name": "double", "type": {{ "kind": "WasmDynamicBlock", "expectedInputs": [],
+        "calculateWasm": "{}", "calculateSource": "", "calculateSourceSha256": "" }},
+      "input": ["half"], "uiPosX": 0, "uiPosY": 0, "minWidth": 0, "minHeight": 0 }}
+  ]
+}}"#,
+        BASE64_STANDARD.encode(DOUBLE_THE_SUM)
+    ));
+
+    // when: never mocked, since it takes no lambda from the host
+    let outcome = AlgorithmFacadeImpl::new(MAX_LOOP_RUNS).run_json(json, &params(&[("rate", 3.0)]), false).expect("the JSON reads");
+
+    // then: (21 + 3) × 2
+    assert_eq!(value_of(&outcome, "double"), Some(48.0));
 }
 
 #[test]
@@ -814,10 +903,10 @@ fn given_the_sha256_of_abc_when_values_are_checked_then_only_abc_is_valid() {
 #[test]
 fn given_a_wasm_block_matching_its_hash_when_run_with_crash_then_it_runs() {
     // given
-    let nodes = vec![constant("half", 21.0), wasm_block("double", &DOUBLE_WASM, &["half"])];
+    let nodes = vec![constant("half", 21.0), wasm_block("double", DOUBLE_THE_SUM.as_bytes(), &["half"])];
 
     // when
-    let outcome = run_checked(nodes, &[("double", sha256_of(&DOUBLE_WASM))], HashStrategy::Crash);
+    let outcome = run_checked(nodes, &[("double", sha256_of(DOUBLE_THE_SUM.as_bytes()))], HashStrategy::Crash);
 
     // then
     assert_eq!(value_of(&outcome, "double"), Some(42.0));
@@ -826,7 +915,7 @@ fn given_a_wasm_block_matching_its_hash_when_run_with_crash_then_it_runs() {
 #[test]
 fn given_a_wasm_block_not_matching_its_hash_when_run_with_crash_then_the_whole_run_is_rejected() {
     // given
-    let nodes = vec![constant("half", 21.0), wasm_block("double", &DOUBLE_WASM, &["half"])];
+    let nodes = vec![constant("half", 21.0), wasm_block("double", DOUBLE_THE_SUM.as_bytes(), &["half"])];
 
     // when
     let outcome = run_checked(nodes, &[("double", sha256_of(b"another module"))], HashStrategy::Crash);
@@ -838,7 +927,7 @@ fn given_a_wasm_block_not_matching_its_hash_when_run_with_crash_then_the_whole_r
 #[test]
 fn given_a_wasm_block_without_a_hash_when_run_with_crash_then_the_whole_run_is_rejected() {
     // given
-    let nodes = vec![constant("half", 21.0), wasm_block("double", &DOUBLE_WASM, &["half"])];
+    let nodes = vec![constant("half", 21.0), wasm_block("double", DOUBLE_THE_SUM.as_bytes(), &["half"])];
 
     // when
     let outcome = run_checked(nodes, &[], HashStrategy::Crash);
@@ -850,7 +939,7 @@ fn given_a_wasm_block_without_a_hash_when_run_with_crash_then_the_whole_run_is_r
 #[test]
 fn given_a_wasm_block_not_matching_its_hash_when_run_with_hashes_off_then_it_runs_unchecked() {
     // given
-    let nodes = vec![constant("half", 21.0), wasm_block("double", &DOUBLE_WASM, &["half"])];
+    let nodes = vec![constant("half", 21.0), wasm_block("double", DOUBLE_THE_SUM.as_bytes(), &["half"])];
 
     // when
     let outcome = run_checked(nodes, &[("double", sha256_of(b"another module"))], HashStrategy::Off);
@@ -862,7 +951,7 @@ fn given_a_wasm_block_not_matching_its_hash_when_run_with_hashes_off_then_it_run
 #[test]
 fn given_a_wasm_block_inside_a_loop_not_matching_its_hash_when_run_with_crash_then_the_whole_run_is_rejected() {
     // given: `tick` inside the loop and `other` outside it run the same counter module
-    let counter = sha256_of(COUNTER_WAT.as_bytes());
+    let counter = sha256_of(COUNTER.as_bytes());
 
     // when
     let outcome = run_checked(counter_blocks(), &[("other", counter), ("tick", sha256_of(b"another module"))], HashStrategy::Crash);

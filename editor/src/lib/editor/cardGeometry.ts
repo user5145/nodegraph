@@ -16,6 +16,8 @@ export const CARD = {
   margin: 40,
   /** Dragged moves and resizes snap to this. */
   grid: 10,
+  /** Between the background dots of a canvas. */
+  dots: 20,
   /** A loop card's left column, its input rows or a repeat loop's variables; its inner canvas starts beside it. */
   loopInputs: 360,
   /** The inner edge of a repeat loop's canvas: its stop rules (with their condition and the number compared with) and outputs. */

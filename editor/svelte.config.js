@@ -12,5 +12,12 @@ export default {
     adapter: adapter({
       fallback: 'index.html',
     }),
+    // GitHub Pages serves the editor under the repository's name (/nodegraph): the Pages workflow
+    // passes it. Unset elsewhere, so the dev server, local builds and the desktop app use the root.
+    // sveltekit docs: https://svelte.dev/docs/kit/adapter-static "This is because the site will be
+    // served from `https://your-username.github.io/your-repo-name` rather than from the root."
+    paths: {
+      base: process.env.BASE_PATH ?? '',
+    },
   },
 }

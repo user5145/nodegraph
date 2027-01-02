@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
   AlgorithmFacade,
@@ -16,10 +17,11 @@ import {
 
 const MAX_LOOP_RUNS = 100
 
-/** Doubles its one input; Wasm text, which the library compiles like Wasm bytes. */
-const DOUBLE_WAT = new TextEncoder().encode(
-  '(module (func (export "calculate") (param f64) (result f64) local.get 0 f64.const 2 f64.mul))',
-).buffer
+/**
+ * Doubles the sum of every value it gets: a lambda of the library's lambda WIT world, as Wasm text,
+ * which the library compiles like Wasm bytes. Copied out of Node's buffer pool, so it's just the file.
+ */
+const DOUBLE_THE_SUM = new Uint8Array(readFileSync(new URL('../../../lib/tests/fixtures/double_the_sum.wat', import.meta.url))).buffer
 
 const noVariables = new Map<InputId, InputValueDto>()
 const noLambdas = new Map<InputId, HostLambda>()
@@ -60,7 +62,9 @@ const wasmBlock = (name: string, input: string[]) =>
     name,
     new NodeKindDto.WasmDynamicBlock({
       expectedInputs: [],
-      calculateWasm: DOUBLE_WAT,
+      calculateWasm: DOUBLE_THE_SUM,
+      calculateSource: '',
+      calculateSourceSha256: '',
     }),
     input,
   )
@@ -70,7 +74,9 @@ const hostBlock = (name: string, input: string[]) =>
     name,
     new NodeKindDto.HostDynamicBlock({
       expectedInputs: [],
-      mockWasm: DOUBLE_WAT,
+      mockWasm: DOUBLE_THE_SUM,
+      mockSource: '',
+      mockSourceSha256: '',
     }),
     input,
   )
@@ -278,6 +284,28 @@ describe('AlgorithmFacade', () => {
     expect(blockValue(outcome, 'lambda')).toBe(42)
   })
 
+  it('given a mocked host and a variable, when a host block runs, then its mock gets the variable too', () => {
+    // given: the mock doubles the sum of every value it gets
+    const nodes = [
+      constant('half', 21),
+      hostBlock('lambda', [
+        'half',
+      ]),
+    ]
+    const variables = new Map([
+      [
+        'rate',
+        number(3),
+      ],
+    ])
+
+    // when
+    const outcome = run(nodes, variables, noLambdas, true)
+
+    // then: (21 + 3) × 2, as a host lambda would get both
+    expect(blockValue(outcome, 'lambda')).toBe(48)
+  })
+
   it('given a valid definition, when validated, then it is ok', () => {
     // given
     const nodes = [
@@ -370,7 +398,7 @@ describe('AlgorithmFacade', () => {
     const hashes = new Map([
       [
         'double',
-        await crypto.subtle.digest('SHA-256', DOUBLE_WAT),
+        await crypto.subtle.digest('SHA-256', DOUBLE_THE_SUM),
       ],
     ])
 
@@ -438,7 +466,7 @@ const SUM_AND_HOST_BLOCK_JSON = `{
     },
     {
       "name": "double",
-      "type": { "kind": "HostDynamicBlock", "expectedInputs": [], "mockWasm": "" },
+      "type": { "kind": "HostDynamicBlock", "expectedInputs": [], "mockWasm": "", "mockSource": "", "mockSourceSha256": "" },
       "input": ["sum"],
       "uiPosX": 0,
       "uiPosY": 0,
