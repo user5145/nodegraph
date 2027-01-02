@@ -43,7 +43,7 @@ export default defineConfig({
   // Default environment stays `node` (fast, and the pure logic tests don't need a DOM). Files that
   // render components opt in with a `// @vitest-environment jsdom` docblock.
   server: {
-    port: 443,
+    port: 8443,
     strictPort: true,
   },
   // The lambda compile worker loads the compiler on demand, a split chunk, which the default
