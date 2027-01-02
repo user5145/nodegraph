@@ -33,6 +33,9 @@ let { kind }: Props = $props()
       <circle cx="12" cy="17.5" r="1.4" />
     {:else if kind === 'HostDynamicBlock'}
       <path d="M6 20l6-10M8 4h2.5L18 20" />
+    {:else if kind === 'WasmDynamicBlock'}
+      <!-- angle brackets around a slash: code -->
+      <path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16" />
     {:else if kind === 'RepeatLoop'}
       <!-- round and round -->
       <path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3" />

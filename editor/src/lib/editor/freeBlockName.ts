@@ -10,6 +10,7 @@ const BASES: Record<BlockKind['kind'], string> = {
   Divide: 'quotient',
   Axes: 'table',
   HostDynamicBlock: 'lambda',
+  WasmDynamicBlock: 'code',
   RepeatLoop: 'repeat',
   SearchLoop: 'search',
   ChangeVariable: 'change',

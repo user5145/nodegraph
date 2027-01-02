@@ -63,6 +63,8 @@ const wasmBlock = (name: string, input: string[]) =>
     new NodeKindDto.WasmDynamicBlock({
       expectedInputs: [],
       calculateWasm: DOUBLE_THE_SUM,
+      calculateSource: '',
+      calculateSourceSha256: '',
     }),
     input,
   )

@@ -64,6 +64,7 @@ describe('block menu', () => {
       'Add Multiply',
       'Add Divide',
       'Add Lambda',
+      'Add Code',
       'Add Repeat loop',
       'Add Search loop',
       'Add Change variables',
@@ -74,7 +75,7 @@ describe('block menu', () => {
       ].map((group) => group.textContent),
     ).toEqual([
       'Calculate',
-      'Host code',
+      'Code',
       'Loops',
     ])
     expect(menu.querySelector('.ui-select__value')?.textContent?.trim()).toBe('savings')

@@ -82,6 +82,11 @@ pub enum NodeKindDto {
         // [`SerializeAs`] in place of serde's `with` annotation."
         #[serde(with = "serde_with::As::<serde_with::base64::Base64>")]
         calculate_wasm: Vec<u8>, //fn(inputs: HashMap<InputId, InputValue>) -> InputValue>,
+        /// The source `calculate_wasm` was built from, for the editor; the library never reads it.
+        calculate_source: String,
+        /// The SHA-256 of `calculate_source` when `calculate_wasm` was built, as 64 lowercase hex
+        /// digits, so the editor can tell a source changed since; the library never reads it.
+        calculate_source_sha256: String,
     },
 
     HostDynamicBlock {

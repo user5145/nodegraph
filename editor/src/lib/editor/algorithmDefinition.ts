@@ -127,6 +127,12 @@ const DivideKind = z.object({
   kind: z.literal('Divide'),
 })
 
+/** The SHA-256 a block's code had when its Wasm was built: 64 lowercase hex digits, empty before any build. */
+const SourceSha256 = z
+  .string()
+  .regex(/^(?:[0-9a-f]{64})?$/)
+  .default('')
+
 /**
  * A lambda: the host's lambda of the block's name works out its value, from the block's inputs and
  * the variables it sees. Where the host can't, as in this editor, its mock runs in its place:
@@ -140,13 +146,24 @@ export const HostDynamicBlockKind = z.object({
   expectedInputs: z.array(BlockId),
   mockWasm: z.string(),
   mockSource: z.string().default(''),
-  mockSourceSha256: z
-    .string()
-    .regex(/^(?:[0-9a-f]{64})?$/)
-    .default(''),
+  mockSourceSha256: SourceSha256,
   kind: z.literal('HostDynamicBlock'),
 })
 export type HostDynamicBlockKind = z.infer<typeof HostDynamicBlockKind>
+
+/**
+ * A code block: works out its value with its own Wasm, `calculateWasm` (base64), in every run, from
+ * its inputs and the variables it sees; it never takes a lambda from the host. Built from the
+ * AssemblyScript `calculateSource`, whose SHA-256 at that build is `calculateSourceSha256`.
+ */
+export const WasmDynamicBlockKind = z.object({
+  expectedInputs: z.array(BlockId),
+  calculateWasm: z.string(),
+  calculateSource: z.string().default(''),
+  calculateSourceSha256: SourceSha256,
+  kind: z.literal('WasmDynamicBlock'),
+})
+export type WasmDynamicBlockKind = z.infer<typeof WasmDynamicBlockKind>
 
 const MultiplyKind = z.object({
   unitLabel: z.string(),
@@ -212,6 +229,7 @@ export const BlockKind = z.discriminatedUnion('kind', [
   ConstantKind,
   DivideKind,
   HostDynamicBlockKind,
+  WasmDynamicBlockKind,
   MultiplyKind,
   RepeatLoopKind,
   SearchLoopKind,

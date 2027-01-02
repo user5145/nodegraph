@@ -33,6 +33,7 @@ export function connectInput(block: AlgorithmBlock, place: InputPlace, id: strin
 function goesWhenDisconnected(kind: BlockKind, index: number): boolean {
   switch (kind.kind) {
     case 'HostDynamicBlock':
+    case 'WasmDynamicBlock':
     case 'Sum':
     case 'Multiply':
       return true

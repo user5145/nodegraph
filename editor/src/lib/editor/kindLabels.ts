@@ -8,6 +8,7 @@ export const KIND_LABELS: Record<BlockKind['kind'], string> = {
   Divide: 'Divide',
   Threshold: 'Threshold',
   HostDynamicBlock: 'Lambda',
+  WasmDynamicBlock: 'Code',
   Axes: 'Table',
   RepeatLoop: 'Repeat loop',
   SearchLoop: 'Search loop',

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { savingsDefinition } from '$lib/editor/__fixtures__/savingsDefinition'
+import { codeBlock, savingsDefinition } from '$lib/editor/__fixtures__/savingsDefinition'
 import { AlgorithmDefinition } from '$lib/editor/algorithmDefinition'
 import { readJson } from '$lib/readJson'
 import { writeJson } from '$lib/writeJson'
@@ -190,6 +190,28 @@ describe('the definition format', () => {
       'mockWasm',
       'mockSource',
       'mockSourceSha256',
+      'kind',
+    ])
+  })
+
+  it("given a code block, when exported, then it is a Wasm block with its Wasm, code and the code's SHA-256, in that order", () => {
+    const exported = JSON.parse(
+      writeJson(
+        {
+          name: 'growth',
+          nodes: [
+            codeBlock('growth', []),
+          ],
+        },
+        AlgorithmDefinition,
+      ),
+    )
+
+    expect(Object.keys(exported.nodes[0].type)).toEqual([
+      'expectedInputs',
+      'calculateWasm',
+      'calculateSource',
+      'calculateSourceSha256',
       'kind',
     ])
   })

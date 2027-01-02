@@ -44,12 +44,17 @@ export const BLOCK_MENU: BlockMenuGroup[] = [
     ],
   },
   {
-    name: 'Host code',
+    name: 'Code',
     items: [
       {
         kind: 'HostDynamicBlock',
         label: 'Lambda',
-        description: "Runs the host's code of the same name",
+        description: "Runs the host's code of the same name; its mock code stands in here",
+      },
+      {
+        kind: 'WasmDynamicBlock',
+        label: 'Code',
+        description: 'Runs its own code, written here, in every run',
       },
     ],
   },

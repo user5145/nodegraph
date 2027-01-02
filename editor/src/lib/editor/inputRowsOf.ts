@@ -66,6 +66,7 @@ export function inputRowsOf(block: AlgorithmBlock): InputRow[] {
     case 'Sum':
     case 'Multiply':
     case 'HostDynamicBlock':
+    case 'WasmDynamicBlock':
       return [
         ...block.input.map(
           (input, index): InputRow => ({

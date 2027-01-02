@@ -9,6 +9,7 @@ export type NewBlockKind =
   | 'Multiply'
   | 'Divide'
   | 'HostDynamicBlock'
+  | 'WasmDynamicBlock'
   | 'RepeatLoop'
   | 'SearchLoop'
   | 'ChangeVariable'
@@ -67,6 +68,15 @@ function kindOf(kind: NewBlockKind): AlgorithmBlock['type'] {
         mockWasm: DEFAULT_LAMBDA_BUILD.wasm,
         mockSource: defaultLambdaSource,
         mockSourceSha256: DEFAULT_LAMBDA_BUILD.sourceSha256,
+      }
+    case 'WasmDynamicBlock':
+      // Runs its own code; it starts with the default, already built, so it runs at once.
+      return {
+        kind: 'WasmDynamicBlock',
+        expectedInputs: [],
+        calculateWasm: DEFAULT_LAMBDA_BUILD.wasm,
+        calculateSource: defaultLambdaSource,
+        calculateSourceSha256: DEFAULT_LAMBDA_BUILD.sourceSha256,
       }
     case 'RepeatLoop':
       return {

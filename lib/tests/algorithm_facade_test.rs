@@ -483,7 +483,12 @@ const COUNTER: &str = include_str!("fixtures/counter.wat");
 const FAIL_WITH_FIRST_ID: &str = include_str!("fixtures/fail_with_first_id.wat");
 
 fn wasm_block(name: &str, wasm: &[u8], input: &[&str]) -> AlgorithmNodeDto {
-    let kind = NodeKindDto::WasmDynamicBlock { expected_inputs: Vec::new(), calculate_wasm: wasm.to_vec() };
+    let kind = NodeKindDto::WasmDynamicBlock {
+        expected_inputs: Vec::new(),
+        calculate_wasm: wasm.to_vec(),
+        calculate_source: String::new(),
+        calculate_source_sha256: String::new(),
+    };
     node(name, kind, input)
 }
 
@@ -715,27 +720,27 @@ fn given_a_mock_that_fails_when_it_runs_then_the_run_stops_with_its_reason() {
 }
 
 #[test]
-fn given_a_wasm_block_reading_only_a_constant_when_run_with_variables_then_it_gets_only_its_input() {
-    // given: it reads no variable, so it sees none
+fn given_a_wasm_block_when_it_runs_then_it_gets_the_variables_and_its_inputs_like_a_lambda() {
+    // given: its Wasm doubles the sum of every value it gets
     let nodes = vec![constant("half", 21.0), wasm_block("double", DOUBLE_THE_SUM.as_bytes(), &["half"])];
 
     // when
     let outcome = run(nodes, &[("rate", 3.0)]);
 
-    // then
-    assert_eq!(value_of(&outcome, "double"), Some(42.0));
+    // then: (21 + 3) × 2
+    assert_eq!(value_of(&outcome, "double"), Some(48.0));
 }
 
 #[test]
-fn given_a_wasm_block_reading_a_variable_when_it_runs_then_it_gets_the_variables_it_sees() {
-    // given: reading `rate` makes it see the run's variables, `other` included
-    let nodes = vec![wasm_block("double", DOUBLE_THE_SUM.as_bytes(), &["rate"])];
+fn given_an_input_named_like_a_variable_when_a_wasm_block_runs_then_the_input_wins() {
+    // given
+    let nodes = vec![constant("half", 21.0), wasm_block("double", DOUBLE_THE_SUM.as_bytes(), &["half"])];
 
     // when
-    let outcome = run(nodes, &[("rate", 3.0), ("other", 5.0)]);
+    let outcome = run(nodes, &[("half", 100.0)]);
 
-    // then: rate once (the input wins over the variable) plus other, doubled
-    assert_eq!(value_of(&outcome, "double"), Some(16.0));
+    // then: only the input's 21, doubled
+    assert_eq!(value_of(&outcome, "double"), Some(42.0));
 }
 
 /// The JSON of `sum`, a Sum adding the run variables `a` and `b`, and `double`, a host block reading
@@ -795,6 +800,29 @@ fn given_the_json_of_a_host_block_with_a_base64_mock_when_validated_then_it_is_o
 
     // then
     assert_eq!(status, Ok(ValidationStatus::OK {}));
+}
+
+#[test]
+fn given_the_json_of_a_wasm_block_when_run_then_it_runs_its_own_wasm_with_the_variables() {
+    // given: a Wasm block doubling the sum of every value it gets, as the editor exports it
+    let json = JsonDto::new(format!(
+        r#"{{
+  "nodes": [
+    {{ "name": "half", "type": {{ "kind": "Constant", "value": 21, "unitLabel": "" }}, "input": [],
+      "uiPosX": 0, "uiPosY": 0, "minWidth": 0, "minHeight": 0 }},
+    {{ "name": "double", "type": {{ "kind": "WasmDynamicBlock", "expectedInputs": [],
+        "calculateWasm": "{}", "calculateSource": "", "calculateSourceSha256": "" }},
+      "input": ["half"], "uiPosX": 0, "uiPosY": 0, "minWidth": 0, "minHeight": 0 }}
+  ]
+}}"#,
+        BASE64_STANDARD.encode(DOUBLE_THE_SUM)
+    ));
+
+    // when: never mocked, since it takes no lambda from the host
+    let outcome = AlgorithmFacadeImpl::new(MAX_LOOP_RUNS).run_json(json, &params(&[("rate", 3.0)]), false).expect("the JSON reads");
+
+    // then: (21 + 3) × 2
+    assert_eq!(value_of(&outcome, "double"), Some(48.0));
 }
 
 #[test]
