@@ -10,6 +10,7 @@ import Button from '$lib/ui/Button.svelte'
 import Select from '$lib/ui/Select.svelte'
 import AlgorithmCanvas from './AlgorithmCanvas.svelte'
 import { blockKey } from './blockKey'
+import BlockResultBadge from './BlockResultBadge.svelte'
 import BlockSettings from './BlockSettings.svelte'
 import { blockSummary } from './blockSummary'
 import type { Box } from './canvasBox'
@@ -31,9 +32,11 @@ import type { RenameRequest } from './renameRequest'
 import type { ProblemPlace } from './problemPlaces'
 import type { Scope } from './scopeOf'
 import SourcePicker from './SourcePicker.svelte'
+import type { BlockResult } from '$lib/run/blockResult'
 
 // One block on a canvas: its input rows (ports pipes land on), its output dot (or a loop's output
-// rows), the problems that name it, and on its bottom line the Settings and Delete buttons. A
+// rows), the problems that name it, and on its bottom line the Settings and Delete buttons, and in
+// the corner what it returned in the last run; an error it returned outlines it red. A
 // loop's card holds its inner canvas beside its input rows, its output rows in the top-right corner;
 // a repeat loop's variables, each with the number it starts from, stand where the input rows do. A
 // variable change ends with a row picking another variable to set.
@@ -68,6 +71,10 @@ type Props = {
   /** Renames a block, or a loop's variable or output; whoever owns the definition rewires their readers. */
   onrename: (request: RenameRequest) => void
   ondelete: () => void
+  /** What each block returned in the last run, by block key; none before any run. */
+  results?: ReadonlyMap<string, readonly BlockResult[]>
+  /** The last run was of the definition or mock values as they were before a change since. */
+  resultsStale?: boolean
 }
 let {
   block = $bindable(),
@@ -85,6 +92,8 @@ let {
   ports,
   onrename,
   ondelete,
+  results = new Map(),
+  resultsStale = false,
 }: Props = $props()
 
 const uid = $props.id()
@@ -105,6 +114,9 @@ let justAdded = $state('')
 let draft = $state('')
 
 const key = $derived(blockKey(path, block.name))
+const returned = $derived(results.get(key) ?? [])
+// An error ends a run, so it is the last thing the block returned.
+const failed = $derived(returned.at(-1)?.kind === 'error')
 const canvasKey = $derived(path.join('/'))
 const rows = $derived(inputRowsOf(block))
 const outputs = $derived(outputRowsOf(block))
@@ -256,6 +268,8 @@ async function stopRename(refocus: boolean) {
   class="card"
   class:loop={loopKind !== undefined}
   class:flagged={mine.length > 0}
+  class:failed
+  class:stale={resultsStale}
   class:selected={loopKind !== undefined && selectedLoop === key}
   class:reading={highlighted.has(key)}
   data-block-key={key}
@@ -340,6 +354,8 @@ async function stopRename(refocus: boolean) {
           {highlighted}
           {keptInputs}
           {onrename}
+          {results}
+          {resultsStale}
         />
       </div>
       {#if outputs.length > 0}
@@ -389,6 +405,9 @@ async function stopRename(refocus: boolean) {
   <div class="footer" style:height="{CARD.footer}px">
     <BlockSettings bind:block {card} />
     <Button type="button" variant="secondary" onclick={ondelete}>Delete</Button>
+    <span class="returned">
+      <BlockResultBadge results={returned} stale={resultsStale} name={block.name} />
+    </span>
   </div>
 
   <!-- Mouse and touch only. -->
@@ -494,6 +513,13 @@ async function stopRename(refocus: boolean) {
   }
   .card.flagged {
     box-shadow: 0 0 0 2px #c0392b, var(--shadow);
+  }
+  /* The block an error stopped the last run at; grayed, like its value, once the run is stale. */
+  .card.failed {
+    box-shadow: 0 0 0 3px #c0392b, var(--shadow);
+  }
+  .card.failed.stale {
+    box-shadow: 0 0 0 3px #9ca3af, var(--shadow);
   }
   /* The loop new blocks go into: an outline outside the card, so a problem's red still shows. */
   .card.selected {
@@ -738,6 +764,11 @@ async function stopRename(refocus: boolean) {
     gap: 6px;
     align-items: center;
     padding: 0 10px;
+  }
+  /* Bottom right, clear of the resize handle in the corner. */
+  .returned {
+    margin-left: auto;
+    margin-right: 6px;
   }
   .footer :global(.ui-btn) {
     flex: none;

@@ -17,6 +17,9 @@
     "lint": "biome check . && node scripts/check-html-elements.js",
     "lint:fix": "biome check --write .",
     "lint:html": "node scripts/check-html-elements.js",
+    "binding:build": "pnpm --dir ../bindings/js build",
+
+    "//": "run after editing files in editor/lambda/assemblyscript/",
     "lambda:build": "node scripts/build-lambda-artifacts.ts"
   },
   "devDependencies": {
@@ -48,6 +51,7 @@
     "d3-zoom": "3.0.1",
     "ky": "^2.0.2",
     "monaco-editor": "0.58.0",
+    "nodegraph": "link:../bindings/js",
     "zod": "4.6.7"
   }
 }

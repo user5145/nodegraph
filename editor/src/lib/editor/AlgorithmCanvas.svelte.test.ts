@@ -239,6 +239,83 @@ describe('block card', () => {
     ])
   })
 
+  it('given what a block returned in the last run, when shown, then its corner has the last value', () => {
+    const card = render(
+      BlockCard,
+      cardProps(lambda('interest', []), {
+        results: new Map([
+          [
+            'interest',
+            [
+              {
+                kind: 'value',
+                value: 1.5,
+              },
+              {
+                kind: 'value',
+                value: 2.25,
+              },
+            ],
+          ],
+        ]),
+      }),
+    )
+
+    expect(card.querySelector('.footer .returned')?.textContent?.trim()).toBe('2.25')
+    expect(card.querySelector('article')?.classList.contains('failed')).toBe(false)
+  })
+
+  it('given a block whose last run failed, when shown, then it is outlined red and its corner says error', () => {
+    const card = render(
+      BlockCard,
+      cardProps(lambda('interest', []), {
+        results: new Map([
+          [
+            'interest',
+            [
+              {
+                kind: 'error',
+                reason: 'its lambda failed: no rate',
+              },
+            ],
+          ],
+        ]),
+      }),
+    )
+
+    expect(card.querySelector('article')?.classList.contains('failed')).toBe(true)
+    expect(card.querySelector('.footer .returned')?.textContent?.trim()).toBe('error')
+  })
+
+  it('given a run from before a change, when shown, then its value and outline are grayed', () => {
+    const card = render(
+      BlockCard,
+      cardProps(lambda('interest', []), {
+        results: new Map([
+          [
+            'interest',
+            [
+              {
+                kind: 'error',
+                reason: 'its lambda failed: no rate',
+              },
+            ],
+          ],
+        ]),
+        resultsStale: true,
+      }),
+    )
+
+    expect(card.querySelector('article')?.classList.contains('stale')).toBe(true)
+    expect(card.querySelector('.returned .value')?.classList.contains('stale')).toBe(true)
+  })
+
+  it('given no run yet, when shown, then the corner is empty', () => {
+    const card = render(BlockCard, cardProps(lambda('interest', [])))
+
+    expect(card.querySelector('.footer .returned')?.textContent?.trim()).toBe('')
+  })
+
   it('given the canvas drawn at 200%, when the header is dragged 100 screen pixels, then the card moves 50 canvas pixels', () => {
     const block = gate()
     const card = render(

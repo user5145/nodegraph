@@ -15,6 +15,7 @@ import EditorSidebar from '$lib/editor/EditorSidebar.svelte'
 import InputList from '$lib/editor/InputList.svelte'
 import LoadFromUrlDialog from '$lib/editor/LoadFromUrlDialog.svelte'
 import NewAlgorithmForm from '$lib/editor/NewAlgorithmForm.svelte'
+import RunPanel from '$lib/editor/RunPanel.svelte'
 import ZoomControl from '$lib/editor/ZoomControl.svelte'
 import { inputEntriesOf } from '$lib/editor/inputEntriesOf'
 import { inputNameProblem } from '$lib/editor/inputNameProblem'
@@ -34,6 +35,10 @@ import { scopeOf } from '$lib/editor/scopeOf'
 import { startNaming } from '$lib/editor/startNaming'
 import { log } from '$lib/log'
 import { readJson } from '$lib/readJson'
+import type { LastRun } from '$lib/run/lastRun'
+import { runAlgorithm } from '$lib/run/runAlgorithm'
+import { runStatusOf } from '$lib/run/runStatusOf'
+import type { RunVariable } from '$lib/run/runVariable'
 import Button from '$lib/ui/Button.svelte'
 import Dialog from '$lib/ui/Dialog.svelte'
 import { writeJson } from '$lib/writeJson'
@@ -76,6 +81,10 @@ let keptInputs = $state<string[]>(scopeOf(sample, []).runInputs)
 let mocks = $state<Record<string, number>>({})
 /** The input whose readers are outlined. */
 let highlightedInput = $state<string | null>(null)
+/** The last run and what it returned; raw, as it is only ever replaced whole. */
+let lastRun = $state.raw<LastRun | undefined>()
+/** Runs asked for and not back yet: an auto run may start while another is going. */
+let runsGoing = $state(0)
 /** The popup naming a new algorithm is open. */
 let creating = $state(false)
 let importPicker: HTMLInputElement
@@ -91,6 +100,23 @@ const box = $derived(canvasBox(definition.nodes, null))
 const highlighted = $derived(
   new Set(highlightedInput === null ? [] : (readers.get(highlightedInput) ?? [])),
 )
+// A run takes the definition as it leaves the editor and every listed host input at its mock value.
+const runVariables = $derived(
+  inputs.runInputs.map(
+    (id): RunVariable => ({
+      id,
+      value: mocks[id] ?? 0,
+    }),
+  ),
+)
+const runJson = $derived(writeJson(leavingEditor(definition), AlgorithmDefinition))
+const runInput = $derived(
+  JSON.stringify({
+    runJson,
+    runVariables,
+  }),
+)
+const runUpToDate = $derived(lastRun?.input === runInput)
 
 // Done here, where the definition is owned: a rename rewires blocks on every canvas up the path.
 function rename(request: RenameRequest) {
@@ -128,6 +154,19 @@ async function highlight(id: string | null) {
 function removeInput(id: string) {
   keptInputs = keptInputs.filter((kept) => kept !== id)
   delete mocks[id]
+}
+
+async function run() {
+  const input = runInput
+  const started = performance.now()
+  runsGoing++
+  const report = await runAlgorithm(runJson, runVariables)
+  runsGoing--
+  lastRun = {
+    report,
+    took: performance.now() - started,
+    input,
+  }
 }
 
 function addInput(id: string) {
@@ -212,15 +251,21 @@ function open(next: AlgorithmDefinition, loaded: string) {
   keptInputs = scopeOf(next, []).runInputs
   mocks = {}
   highlightedInput = null
+  lastRun = undefined
   definition = next
   loadedJson = loaded
 }
 
-// The definition as it leaves the editor. A constant no row reads is left out: only rows hold
-// constants.
+// The definition as it leaves the editor, to be exported or run. A constant no row reads is left
+// out: only rows hold constants.
+function leavingEditor(current: AlgorithmDefinition): AlgorithmDefinition {
+  const leaving = $state.snapshot(current)
+  dropUnreadConstants(leaving.nodes, null)
+  return leaving
+}
+
 function exportJson(current: AlgorithmDefinition): string {
-  const exported = $state.snapshot(current)
-  dropUnreadConstants(exported.nodes, null)
+  const exported = leavingEditor(current)
   exported.generatedAt = Temporal.Now.instant().toString({
     smallestUnit: 'second',
   })
@@ -278,6 +323,8 @@ function exportJson(current: AlgorithmDefinition): string {
           {highlighted}
           {keptInputs}
           onrename={rename}
+          results={lastRun?.report.results}
+          resultsStale={lastRun !== undefined && !runUpToDate}
         />
       </CanvasViewport>
     </div>
@@ -287,6 +334,16 @@ function exportJson(current: AlgorithmDefinition): string {
         <Button type="button" variant="secondary" onclick={() => (exportOpen = true)}>Export JSON</Button>
         <span class="state">{dirty ? 'Changed since opening' : 'No changes since opening'}</span>
       </section>
+      <div class="runArea">
+        <RunPanel
+          running={runsGoing > 0}
+          upToDate={runUpToDate}
+          stale={lastRun !== undefined && !runUpToDate}
+          status={runStatusOf(lastRun, runsGoing > 0)}
+          input={runInput}
+          onrun={run}
+        />
+      </div>
       <InputList
         host={inputEntriesOf(inputs.runInputs, readers)}
         variables={inputEntriesOf(variables, readers)}
@@ -357,6 +414,10 @@ function exportJson(current: AlgorithmDefinition): string {
     display: flex;
     gap: 8px;
     align-items: center;
+    padding: 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  .runArea {
     padding: 12px;
     border-bottom: 1px solid var(--border);
   }

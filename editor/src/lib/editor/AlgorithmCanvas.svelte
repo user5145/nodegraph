@@ -20,6 +20,7 @@ import { PIPE_DROP, pipeTarget } from './pipeTarget'
 import type { ProblemPlace } from './problemPlaces'
 import { renameProblem } from './renameProblem'
 import type { RenameRequest } from './renameRequest'
+import type { BlockResult } from '$lib/run/blockResult'
 import { scopeOf } from './scopeOf'
 import StopRuleRow from './StopRuleRow.svelte'
 import { type Wire, wiresOf } from './wiresOf'
@@ -47,6 +48,10 @@ type Props = {
   keptInputs: string[]
   /** Renames a block, or a loop's variable or output; the definition's owner rewires their readers. */
   onrename: (request: RenameRequest) => void
+  /** What each block returned in the last run, by block key; none before any run. */
+  results?: ReadonlyMap<string, readonly BlockResult[]>
+  /** The last run was of the definition or mock values as they were before a change since. */
+  resultsStale?: boolean
 }
 let {
   nodes = $bindable(),
@@ -59,6 +64,8 @@ let {
   highlighted,
   keptInputs,
   onrename,
+  results = new Map(),
+  resultsStale = false,
 }: Props = $props()
 
 let canvas: HTMLDivElement
@@ -354,6 +361,8 @@ function remove(index: number) {
       {ports}
       {onrename}
       ondelete={() => remove(index)}
+      {results}
+      {resultsStale}
     />
     {/if}
   {/each}

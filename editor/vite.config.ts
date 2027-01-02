@@ -3,7 +3,7 @@ import tailwindcss from '@tailwindcss/vite'
 import basicSsl from '@vitejs/plugin-basic-ssl'
 import { defineConfig } from 'vitest/config'
 
-// Tauri runs `pnpm dev` itself and loads http://localhost:5173 (src-tauri/tauri.conf.json devUrl):
+// Tauri runs `pnpm dev` itself and loads http://localhost:8443 (src-tauri/tauri.conf.json devUrl):
 // its webview wouldn't accept an untrusted certificate, and its pages are a secure context anyway.
 // tauri docs: https://v2.tauri.app/reference/environment-variables/ "These environment variables
 // are set for each hook command (`beforeDevCommand`, `beforeBuildCommand`, …etc)"
@@ -45,6 +45,16 @@ export default defineConfig({
   server: {
     port: 8443,
     strictPort: true,
+  },
+  // The library binding is linked from ../bindings/js, so its own dependencies are found only when
+  // the first run imports them, and Vite then reloads the page to optimize them, mid-run; optimized
+  // at start instead. vite docs (node_modules/vite/dist/node/index.d.ts, optimizeDeps.include):
+  // "Force optimize listed dependencies (must be resolvable import paths)."
+  optimizeDeps: {
+    include: [
+      'nodegraph > @ubjs/core',
+      'nodegraph > @ubjs/wasm',
+    ],
   },
   // The lambda compile worker loads the compiler on demand, a split chunk, which the default
   // 'iife' format can't split off. vite docs (node_modules/vite/dist/node/index.d.ts, worker.format):

@@ -32,6 +32,9 @@ importers:
       monaco-editor:
         specifier: 0.58.0
         version: 0.58.0
+      nodegraph:
+        specifier: link:../bindings/js
+        version: link:../bindings/js
       zod:
         specifier: 4.6.7
         version: 4.6.7
