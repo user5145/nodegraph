@@ -18,9 +18,13 @@ import { InputId, InputValue, Result } from './nodegraph'
 
 // Fails, with a reason, when it can't work a value out.
 export function calculate(inputs: Map<InputId, InputValue>): Result {
-  if (!inputs.has('sum')) return Result.error('no sum')
+  if (!inputs.has('sum')) 
+      return Result.error('no sum')
+    
   const sum = inputs.get('sum').asNumber()
-  if (sum < 0) return Result.error(`sum is negative: ${sum}`)
+  if (sum < 0) 
+      return Result.error(`sum is negative: ${sum}`)
+    
   return Result.ok(InputValue.number(sum * 2))
 }
 ```
@@ -359,7 +363,9 @@ public class FromJson {
 
             // The lambda of the host block `double`: it gets the block's inputs and the variables, by name.
             HostLambda doubleLambda = inputs -> {
-                if (!(inputs.get("sum") instanceof InputValueDto.NumberValue sum)) throw new IllegalStateException("no sum");
+                if (!(inputs.get("sum") instanceof InputValueDto.NumberValue sum)) 
+                    throw new IllegalStateException("no sum");
+                
                 return new InputValueDto.NumberValue(sum.getV1() * 2);
             };
 
@@ -411,15 +417,29 @@ public class BuiltInCode {
     public static void main(String[] args) {
         // `sum` adds the run variables `a` and `b`.
         AlgorithmNodeDto sum = new AlgorithmNodeDto(
-            "sum", new NodeKindDto.Sum(""), List.of("a", "b"), 0, 0, 0, 0);
+            "sum", 
+            new NodeKindDto.Sum(""), 
+            List.of("a", "b"), 
+            0, 
+            0, 
+            0, 
+            0);
 
         // `double` is a host block: the host's lambda of the same name works out its value.
         AlgorithmNodeDto doubleBlock = new AlgorithmNodeDto(
-            "double", new NodeKindDto.HostDynamicBlock(List.of(), MOCK_WASM, "", ""), List.of("sum"), 0, 0, 0, 0);
+            "double", 
+            new NodeKindDto.HostDynamicBlock(List.of(), MOCK_WASM, "", ""),
+            List.of("sum"), 
+            0,
+            0, 
+            0, 
+            0);
 
         // The lambda gets the block's inputs and the variables, by name.
         HostLambda doubleLambda = inputs -> {
-            if (!(inputs.get("sum") instanceof InputValueDto.NumberValue value)) throw new IllegalStateException("no sum");
+            if (!(inputs.get("sum") instanceof InputValueDto.NumberValue value)) 
+                throw new IllegalStateException("no sum");
+            
             return new InputValueDto.NumberValue(value.getV1() * 2);
         };
 
